@@ -1,0 +1,2031 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>The Grocery Ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: a grocery aisle — sticky aisle-sign nav, one "page" per section, yellow shelf tags as the signature element */
+:root {
+  --bg: #F6FAF4;
+  --surface: #FFFFFF;
+  --ink: #12261B;
+  --soft: #4E6357;
+  --leaf: #1E7F47;
+  --leaf-wash: #E2F2E6;
+  --tag: #FFD43B;
+  --tag-ink: #2A2100;
+  --tomato: #D9432F;
+  --rule: rgba(18,38,27,0.13);
+  --shadow: rgba(18,38,27,0.12);
+  --display: 'Bricolage Grotesque', 'Arial Narrow', system-ui, sans-serif;
+  --body: 'Figtree', system-ui, -apple-system, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1913; --surface: #15241B; --ink: #E7F1E9; --soft: #9DB3A5;
+    --leaf: #52C985; --leaf-wash: #1B3226; --tag: #F4CB34; --tag-ink: #241C00;
+    --tomato: #FF6A55; --rule: rgba(231,241,233,0.14); --shadow: rgba(0,0,0,0.45);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1913; --surface: #15241B; --ink: #E7F1E9; --soft: #9DB3A5;
+  --leaf: #52C985; --leaf-wash: #1B3226; --tag: #F4CB34; --tag-ink: #241C00;
+  --tomato: #FF6A55; --rule: rgba(231,241,233,0.14); --shadow: rgba(0,0,0,0.45);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--body); font-size: 17px; line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--leaf);
+}
+h1, h2, h3 { font-family: var(--display); line-height: 1.08; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+p { margin: 0; }
+a { color: var(--leaf); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.wrap {
+  max-width: 980px; margin: 0 auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+:focus-visible { outline: 3px solid var(--tag); outline-offset: 2px; border-radius: 4px; }
+
+:where(button[data-go]) { font: inherit; background: none; border: 0; cursor: pointer; color: inherit; text-align: inherit; padding: 0; margin: 0; }
+.link-card { text-align: left; width: 100%; }
+.pager [data-go] { text-align: left; }
+
+/* ---------- Aisle-sign header ---------- */
+header.site {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
+  background: var(--leaf); color: #fff;
+  box-shadow: 0 6px 20px -12px var(--shadow);
+}
+.bar { display: flex; align-items: center; gap: 18px; padding-block: 12px; }
+.brand {
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  font-family: var(--display); font-weight: 800; font-size: 1.15rem;
+  color: #fff; text-decoration: none; background: none; border: 0; cursor: pointer; padding: 0;
+}
+.brand svg { width: 30px; height: 30px; }
+nav.tabs {
+  display: flex; gap: 4px; margin-left: auto; overflow-x: auto;
+  scrollbar-width: none; min-width: 0;
+}
+nav.tabs::-webkit-scrollbar { display: none; }
+nav.tabs [data-go] {
+  flex-shrink: 0; color: rgba(255,255,255,0.86); text-decoration: none;
+  font-weight: 600; font-size: 0.92rem; padding: 7px 13px; border-radius: 999px;
+  transition: background .15s;
+}
+nav.tabs [data-go]:hover { background: rgba(255,255,255,0.14); color: #fff; }
+nav.tabs [data-go][aria-current="page"] { background: var(--tag); color: var(--tag-ink); }
+@media (max-width: 640px) {
+  .bar { flex-wrap: wrap; gap: 8px; }
+  nav.tabs { margin-left: 0; width: 100%; }
+}
+
+/* ---------- Pages ---------- */
+.page { padding-block: 56px 72px; animation: rise .35s ease both; }
+@keyframes rise { from { transform: translateY(8px); opacity: .6; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .page { animation: none; } }
+
+.eyebrow {
+  display: inline-block; font-family: var(--mono); font-size: 0.78rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--tomato); margin-bottom: 14px;
+}
+.page-head h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); font-weight: 800; max-width: 18ch; }
+.page-head .lede { margin-top: 18px; max-width: 58ch; color: var(--soft); font-size: 1.12rem; }
+.block { margin-top: 56px; }
+.block > h2 { font-size: clamp(1.5rem, 3.6vw, 2.1rem); font-weight: 700; max-width: 26ch; }
+.block > p.intro { margin-top: 12px; max-width: 62ch; color: var(--soft); }
+
+/* ---------- Home hero ---------- */
+.hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: center; }
+.hero > div { min-width: 0; }
+.hero h1 { font-size: clamp(2.4rem, 6.4vw, 4.1rem); font-weight: 800; }
+.hero h1 em { font-style: normal; color: var(--leaf); }
+.hero .lede { margin-top: 20px; color: var(--soft); font-size: 1.15rem; max-width: 46ch; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; font-weight: 600; text-decoration: none;
+  padding: 12px 20px; border-radius: 999px; font-size: 0.98rem;
+}
+.btn.primary { background: var(--leaf); color: #fff; }
+.btn.ghost { border: 1.5px solid var(--rule); color: var(--ink); }
+.btn:hover { filter: brightness(1.06); }
+.hero-art { width: 100%; max-width: 440px; justify-self: center; }
+@media (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero-art { max-width: 320px; order: -1; }
+}
+
+/* ---------- Receipt ---------- */
+.receipt {
+  background: var(--surface); border-radius: 6px; padding: 24px 22px 20px;
+  box-shadow: 0 22px 44px -26px var(--shadow); position: relative; max-width: 560px;
+  font-family: var(--mono); font-size: 0.86rem;
+}
+.receipt::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px;
+  background: radial-gradient(circle at 6px 0, var(--surface) 6px, transparent 6.5px) 0 0 / 12px 10px repeat-x;
+}
+.r-head { display: flex; justify-content: space-between; color: var(--soft); padding-bottom: 10px; border-bottom: 1px dashed var(--rule); text-transform: uppercase; letter-spacing: .06em; font-size: .74rem; }
+.r-item { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 12px; padding: 10px 0; border-bottom: 1px dotted var(--rule); align-items: baseline; }
+.r-item .name { font-family: var(--body); font-weight: 600; font-size: .95rem; }
+.r-item .store { grid-column: 1; color: var(--soft); font-size: .76rem; }
+.r-item .was { color: var(--soft); text-decoration: line-through; }
+.r-item .now { color: var(--leaf); font-weight: 700; }
+.r-total { display: flex; justify-content: space-between; padding-top: 14px; font-weight: 700; font-size: 1.05rem; }
+.r-note { margin-top: 8px; color: var(--soft); font-family: var(--body); font-size: .85rem; }
+.save-chip { display: inline-block; background: var(--tag); color: var(--tag-ink); font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+
+/* ---------- Shelf tags (signature) ---------- */
+.tags { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-top: 28px; }
+.tag {
+  background: var(--tag); color: var(--tag-ink); border-radius: 4px;
+  padding: 18px 18px 16px; position: relative;
+  box-shadow: 0 2px 0 rgba(0,0,0,0.12);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+.tag .big { font-family: var(--mono); font-weight: 700; font-size: 2.3rem; line-height: 1; display: block; }
+.tag .what { display: block; margin-top: 10px; font-weight: 600; font-size: .95rem; line-height: 1.4; }
+.tag .src { display: block; margin-top: 10px; font-family: var(--mono); font-size: .7rem; opacity: .7; text-transform: uppercase; letter-spacing: .05em; }
+
+/* ---------- Cards / grids ---------- */
+.grid { display: grid; gap: 18px; margin-top: 28px; }
+.g3 { grid-template-columns: repeat(3, 1fr); }
+.g2 { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 760px) { .g3, .g2 { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 22px; min-width: 0; }
+.card h3 { font-size: 1.15rem; font-weight: 700; margin-top: 12px; }
+.card p { margin-top: 8px; color: var(--soft); font-size: .97rem; }
+.card svg.icon { width: 52px; height: 52px; display: block; }
+
+.link-card { text-decoration: none; color: var(--ink); display: flex; flex-direction: column; transition: transform .15s, box-shadow .15s; }
+.link-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -18px var(--shadow); }
+.link-card .go { margin-top: auto; padding-top: 14px; color: var(--leaf); font-weight: 600; font-size: .92rem; }
+
+/* ---------- Callout ---------- */
+.callout { margin-top: 28px; background: var(--leaf-wash); border-radius: 10px; padding: 22px 24px; display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: start; }
+.callout svg { width: 44px; height: 44px; }
+.callout h3 { font-size: 1.1rem; }
+.callout p { margin-top: 6px; color: var(--soft); }
+.callout > div { min-width: 0; }
+
+/* ---------- Ladder (food security levels) ---------- */
+.ladder { margin-top: 28px; display: grid; gap: 10px; }
+.rung { display: grid; grid-template-columns: 14px 1fr; gap: 16px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; }
+.rung .dot { width: 14px; height: 14px; border-radius: 50%; margin-top: 6px; }
+.rung h3 { font-size: 1.02rem; }
+.rung p { color: var(--soft); font-size: .95rem; margin-top: 3px; }
+.rung > div { min-width: 0; }
+
+/* ---------- Bar chart ---------- */
+.chart-card { margin-top: 28px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 22px; }
+.chart-card h3 { font-size: 1.05rem; }
+.chart-card .cap { color: var(--soft); font-size: .88rem; margin-top: 4px; }
+.bars { margin-top: 18px; display: grid; gap: 12px; }
+.bar-row { display: grid; grid-template-columns: 120px 1fr 56px; gap: 12px; align-items: center; font-size: .92rem; }
+.bar-track { height: 22px; background: var(--leaf-wash); border-radius: 4px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--leaf); border-radius: 4px; }
+.bar-fill.hot { background: var(--tomato); }
+.bar-row .v { font-family: var(--mono); font-weight: 700; text-align: right; }
+@media (max-width: 480px) { .bar-row { grid-template-columns: 92px 1fr 48px; font-size: .84rem; } }
+
+/* ---------- Steps ---------- */
+.steps { margin-top: 28px; display: grid; gap: 14px; }
+.step { display: grid; grid-template-columns: 64px 1fr; gap: 18px; align-items: start; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 20px; }
+.step .n { width: 64px; height: 64px; border-radius: 50%; background: var(--leaf-wash); display: grid; place-items: center; }
+.step .n svg { width: 38px; height: 38px; }
+.step .k { font-family: var(--mono); font-size: .74rem; color: var(--tomato); font-weight: 700; letter-spacing: .06em; }
+.step h3 { font-size: 1.15rem; margin-top: 2px; }
+.step p { color: var(--soft); margin-top: 6px; font-size: .97rem; }
+.step > div { min-width: 0; }
+
+/* ---------- Compare table ---------- */
+.table-wrap { overflow-x: auto; margin-top: 28px; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: .95rem; }
+th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--display); font-weight: 700; font-size: 1rem; background: var(--leaf-wash); }
+td:first-child { color: var(--soft); font-weight: 600; width: 26%; }
+.yes { color: var(--leaf); font-weight: 600; }
+.no { color: var(--tomato); font-weight: 600; }
+
+/* ---------- Store chips ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--rule); padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: .92rem; }
+.chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--leaf); display: inline-block; }
+.chip.tbd i { background: var(--soft); opacity: .5; }
+.chip.tbd { color: var(--soft); }
+
+/* ---------- Roadmap ---------- */
+.road { margin-top: 32px; position: relative; display: grid; gap: 22px; padding-left: 34px; }
+.road::before { content: ""; position: absolute; left: 11px; top: 8px; bottom: 8px; width: 3px; background: repeating-linear-gradient(var(--leaf) 0 10px, transparent 10px 18px); }
+.phase { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 22px; }
+.phase::before { content: ""; position: absolute; left: -32px; top: 22px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); border: 4px solid var(--leaf); }
+.phase.now::before { background: var(--tag); border-color: var(--tag); box-shadow: 0 0 0 4px var(--leaf-wash); }
+.phase .k { font-family: var(--mono); font-size: .74rem; font-weight: 700; color: var(--tomato); letter-spacing: .06em; }
+.phase h3 { font-size: 1.3rem; margin-top: 4px; }
+.phase p { color: var(--soft); margin-top: 8px; }
+.phase ul { margin: 12px 0 0; padding-left: 20px; color: var(--ink); }
+.phase li { margin-top: 4px; }
+.status { display: inline-block; margin-left: 8px; background: var(--tag); color: var(--tag-ink); font-family: var(--mono); font-size: .7rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; vertical-align: middle; }
+
+/* ---------- Team ---------- */
+.member { display: flex; flex-direction: column; }
+.avatar { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 1.3rem; color: #fff; }
+.member .role { margin-top: 4px; font-family: var(--mono); font-size: .74rem; font-weight: 700; color: var(--tomato); letter-spacing: .05em; text-transform: uppercase; }
+.member ul { margin: 10px 0 0; padding-left: 18px; color: var(--soft); font-size: .94rem; }
+
+/* ---------- Quote + footer nav ---------- */
+.quote { margin-top: 64px; padding: 34px 28px; background: var(--leaf); color: #fff; border-radius: 14px; }
+.quote p { font-family: var(--display); font-weight: 700; font-size: clamp(1.35rem, 3.6vw, 1.9rem); line-height: 1.25; max-width: 32ch; }
+.quote span { display: block; margin-top: 14px; opacity: .85; font-size: .92rem; }
+
+.pager { margin-top: 56px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--rule); padding-top: 22px; }
+.pager [data-go] { text-decoration: none; font-weight: 600; display: flex; flex-direction: column; color: var(--ink); }
+.pager [data-go] small { color: var(--soft); font-weight: 500; font-size: .82rem; }
+.pager [data-go].next { margin-left: auto; text-align: right; align-items: flex-end; }
+.pager [data-go]:hover span { color: var(--leaf); }
+
+.sources { margin-top: 28px; font-size: .84rem; color: var(--soft); }
+.sources a { color: var(--soft); }
+
+/* ---------- Demo page ---------- */
+.demo-flag { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; background: var(--leaf-wash); color: var(--ink); font-size: .88rem; font-weight: 600; padding: 8px 14px; border-radius: 999px; }
+.demo-flag b { background: var(--tag); color: var(--tag-ink); font-family: var(--mono); font-size: .7rem; padding: 2px 7px; border-radius: 4px; }
+.pipe { margin-top: 28px; display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding-bottom: 6px; }
+.pipe-node { flex: 1 0 128px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 12px; text-align: center; min-width: 0; }
+.pipe-node svg { width: 38px; height: 38px; display: block; margin: 0 auto 6px; }
+.pipe-node strong { display: block; font-family: var(--display); font-size: .98rem; }
+.pipe-node span { display: block; color: var(--soft); font-size: .8rem; line-height: 1.35; margin-top: 3px; }
+.pipe-arrow { flex: 0 0 26px; display: grid; place-items: center; color: var(--leaf); font-weight: 800; font-size: 1.2rem; }
+
+.item-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.item-chips button, .seg button {
+  font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer;
+  border: 1.5px solid var(--rule); background: var(--surface); color: var(--ink);
+  padding: 8px 14px; border-radius: 999px;
+}
+.item-chips button[aria-pressed="true"] { background: var(--leaf); border-color: var(--leaf); color: #fff; }
+.stage { margin-top: 22px; background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+.stage-head { display: flex; gap: 14px; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--rule); background: var(--leaf-wash); }
+.stage-head .sn { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--leaf); color: #fff; display: grid; place-items: center; font-family: var(--mono); font-weight: 700; }
+.stage-head h3 { font-size: 1.12rem; }
+.stage-head p { color: var(--soft); font-size: .9rem; margin-top: 2px; }
+.stage-head > div { min-width: 0; }
+.stage .table-wrap { margin: 0; border: 0; border-radius: 0; }
+.stage table { min-width: 600px; font-size: .9rem; }
+.stage td:first-child { width: auto; }
+.stage td.mono, .stage th.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: middle; }
+mark { background: var(--tag); color: var(--tag-ink); padding: 0 3px; border-radius: 3px; }
+.pill { display: inline-block; font-family: var(--mono); font-size: .68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; letter-spacing: .03em; }
+.pill.sale { background: var(--tomato); color: #fff; }
+.pill.ok { background: var(--leaf-wash); color: var(--leaf); }
+.pill.best { background: var(--tag); color: var(--tag-ink); }
+.stage-note { padding: 14px 20px; color: var(--soft); font-size: .9rem; border-top: 1px solid var(--rule); }
+.stage-note strong { color: var(--ink); }
+
+.ubars { padding: 18px 20px; display: grid; gap: 12px; }
+.ubar { display: grid; grid-template-columns: 110px 1fr 150px; gap: 12px; align-items: center; font-size: .9rem; }
+.ubar .track { height: 24px; background: var(--leaf-wash); border-radius: 4px; overflow: hidden; }
+.ubar .fill { height: 100%; border-radius: 4px; background: var(--soft); opacity: .55; transition: width .3s; }
+.ubar.win .fill { background: var(--leaf); opacity: 1; }
+.ubar .val { font-family: var(--mono); font-size: .82rem; text-align: right; }
+.ubar .val small { display: block; color: var(--soft); font-size: .72rem; }
+@media (max-width: 520px) { .ubar { grid-template-columns: 82px 1fr 104px; font-size: .82rem; } }
+
+.opt { margin-top: 24px; display: grid; grid-template-columns: 280px 1fr; gap: 20px; align-items: start; }
+.opt > * { min-width: 0; }
+@media (max-width: 820px) { .opt { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 18px; }
+.panel h3 { font-size: 1rem; }
+.panel .sub { color: var(--soft); font-size: .84rem; margin-top: 2px; }
+.checks { margin-top: 12px; display: grid; gap: 4px; }
+.checks label { display: flex; align-items: center; gap: 10px; padding: 6px 4px; cursor: pointer; font-size: .94rem; }
+.checks input { width: 18px; height: 18px; accent-color: var(--leaf); }
+.checks small { margin-left: auto; color: var(--soft); font-family: var(--mono); font-size: .74rem; }
+.seg { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.seg button { border-radius: 8px; text-align: left; }
+.seg button[aria-pressed="true"] { background: var(--tag); border-color: var(--tag); color: var(--tag-ink); }
+.seg button small { display: block; font-weight: 500; font-size: .78rem; opacity: .8; }
+.panel + .panel { margin-top: 14px; }
+
+.result-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 520px) { .result-top { grid-template-columns: 1fr; } }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
+.kpi .l { color: var(--soft); font-size: .8rem; font-weight: 600; }
+.kpi .v { font-family: var(--mono); font-weight: 700; font-size: 1.6rem; line-height: 1.2; margin-top: 4px; display: block; }
+.kpi.hl { background: var(--tag); border-color: var(--tag); color: var(--tag-ink); }
+.kpi.hl .l { color: var(--tag-ink); opacity: .8; }
+.trip { margin-top: 14px; background: var(--surface); border-radius: 8px; box-shadow: 0 18px 40px -26px var(--shadow); padding: 18px 20px; font-family: var(--mono); font-size: .85rem; border: 1px solid var(--rule); }
+.trip-store { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--rule); }
+.trip-store:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.trip-store h4 { margin: 0 0 6px; font-family: var(--display); font-size: 1rem; display: flex; justify-content: space-between; }
+.trip-line { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 4px 0; }
+.trip-line .d { color: var(--soft); font-size: .74rem; grid-column: 1; }
+.trip-total { display: flex; justify-content: space-between; border-top: 1.5px solid var(--ink); margin-top: 12px; padding-top: 10px; font-weight: 700; font-size: 1rem; }
+.empty { color: var(--soft); font-family: var(--body); }
+
+.storebars { margin-top: 14px; }
+.meals { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.meal { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
+.meal h4 { margin: 0; font-family: var(--display); font-size: 1rem; }
+.meal p { color: var(--soft); font-size: .86rem; margin-top: 4px; }
+.meal.off { opacity: .55; }
+.meal .pill { margin-top: 8px; }
+
+footer.site { border-top: 1px solid var(--rule); color: var(--soft); font-size: .86rem; }
+footer.site .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-block: 22px calc(22px + env(safe-area-inset-bottom, 0px)); }
+</style>
+<style>
+/* ================= GLASS LAYER (v3) =================
+   --glass-a / --glass-blur / --food-o are driven by scroll in JS:
+   very see-through on arrival, frosting up (never fully opaque) as you read. */
+:root {
+  --glass-a: .2; --glass-blur: 10px; --food-o: 1;
+  --surface-rgb: 255,255,255; --leaf-rgb: 30,127,71; --edge: rgba(255,255,255,.6);
+  --up: #D9432F; --down: #1E7F47;
+}
+:root[data-theme="dark"] { --surface-rgb: 21,36,27; --leaf-rgb: 18,70,42; --edge: rgba(255,255,255,.12); --up:#FF6A55; --down:#52C985; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --surface-rgb: 21,36,27; --leaf-rgb: 18,70,42; --edge: rgba(255,255,255,.12); --up:#FF6A55; --down:#52C985; } }
+
+body { background: var(--bg); }
+.food-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; opacity: var(--food-o); transition: opacity .2s linear; }
+.food-bg .blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; }
+.food-bg .f { position: absolute; line-height: 1; filter: saturate(1.15) blur(.6px); opacity: .55; animation: drift 22s ease-in-out infinite; will-change: transform; }
+@keyframes drift { 0%,100% { transform: translateY(0) rotate(var(--r,0deg)); } 50% { transform: translateY(-26px) rotate(calc(var(--r,0deg) + 8deg)); } }
+@media (prefers-reduced-motion: reduce) { .food-bg .f { animation: none; } }
+
+header.site { background: rgba(var(--leaf-rgb), calc(.55 + var(--glass-a) * .45)); backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5); border-bottom: 1px solid rgba(255,255,255,.18); }
+
+.glass, .card, .panel, .stage, .receipt, .rung, .table-wrap, .chart-card, .phase, .kpi:not(.hl), .trip, .meal, .pipe-node, .chip, .step, .hero-glass, .callout, .page-head.glassy {
+  background: rgba(var(--surface-rgb), var(--glass-a));
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
+  border: 1px solid var(--edge);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 18px 40px -28px var(--shadow);
+}
+.callout { background: rgba(var(--surface-rgb), calc(var(--glass-a) + .08)); }
+.receipt::after { display: none; }
+.hero-glass { border-radius: 22px; padding: clamp(22px, 4vw, 40px); }
+.page-head.glassy { border-radius: 18px; padding: clamp(20px, 3.5vw, 32px); }
+.tag { opacity: .96; }
+
+/* ---------- section heads ---------- */
+.kicker { font-family: var(--mono); font-size: .74rem; font-weight: 700; letter-spacing: .08em; color: var(--tomato); text-transform: uppercase; }
+.sec-title { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; }
+
+/* ---------- form controls ---------- */
+.field { display: grid; gap: 6px; min-width: 0; }
+.field > span { font-size: .78rem; font-weight: 700; color: var(--soft); text-transform: uppercase; letter-spacing: .05em; font-family: var(--mono); }
+select, input[type=number], input[type=search] {
+  font: inherit; font-size: .95rem; color: var(--ink); width: 100%;
+  background: rgba(var(--surface-rgb), .72); border: 1.5px solid var(--rule); border-radius: 10px; padding: 10px 12px; min-width: 0;
+}
+select:focus, input:focus { outline: 3px solid var(--tag); outline-offset: 1px; }
+input[type=range] { width: 100%; accent-color: var(--leaf); }
+.btn.solid { background: var(--leaf); color: #fff; border: 0; cursor: pointer; font: inherit; font-weight: 700; }
+.btn.tagbtn { background: var(--tag); color: var(--tag-ink); border: 0; cursor: pointer; font: inherit; font-weight: 700; }
+.btn.line { background: rgba(var(--surface-rgb), .5); border: 1.5px solid var(--rule); color: var(--ink); cursor: pointer; font: inherit; font-weight: 600; }
+.seg-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pillbtn { font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer; border: 1.5px solid var(--rule); background: rgba(var(--surface-rgb), .55); color: var(--ink); padding: 8px 14px; border-radius: 999px; display: inline-flex; gap: 6px; align-items: center; }
+.pillbtn[aria-pressed="true"] { background: var(--leaf); border-color: var(--leaf); color: #fff; }
+.pillbtn small { font-family: var(--mono); font-size: .7rem; opacity: .75; }
+
+/* ---------- Sample basket (home) ---------- */
+.sb { margin-top: 26px; display: grid; grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); gap: 18px; align-items: start; }
+@media (max-width: 860px) { .sb { grid-template-columns: 1fr; } }
+.sb-builder { border-radius: 18px; padding: 20px; }
+.sb-cats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.sb-cat { font: inherit; cursor: pointer; border-radius: 14px; border: 1.5px solid var(--rule); background: rgba(var(--surface-rgb), .45); color: var(--ink); padding: 12px 8px; display: grid; justify-items: center; gap: 2px; font-weight: 700; }
+.sb-cat .e { font-size: 1.9rem; line-height: 1; }
+.sb-cat small { font-weight: 500; color: var(--soft); font-size: .75rem; }
+.sb-cat[aria-pressed="true"] { background: var(--tag); border-color: var(--tag); color: var(--tag-ink); }
+.sb-cat[aria-pressed="true"] small { color: var(--tag-ink); }
+.sb-form { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sb-form .full { grid-column: 1 / -1; }
+.lb-row { display: grid; grid-template-columns: 40px 1fr 40px 84px; gap: 8px; align-items: center; }
+.lb-row button { font: inherit; font-weight: 800; font-size: 1.1rem; width: 40px; height: 40px; border-radius: 10px; border: 1.5px solid var(--rule); background: rgba(var(--surface-rgb), .6); color: var(--ink); cursor: pointer; }
+.lb-row output { font-family: var(--mono); font-weight: 700; text-align: right; }
+.preview { margin-top: 16px; padding: 14px; border-radius: 14px; background: rgba(var(--surface-rgb), calc(var(--glass-a) * .6 + .1)); border: 1px dashed var(--rule); }
+.preview h4 { margin: 0 0 8px; font-family: var(--display); font-size: .98rem; display: flex; gap: 8px; align-items: center; }
+.preview h4 .e { font-size: 1.4rem; }
+.pbars { display: grid; gap: 7px; }
+.pbar { display: grid; grid-template-columns: 96px 1fr 88px; gap: 10px; align-items: center; font-size: .84rem; }
+.pbar .tr { height: 14px; border-radius: 4px; background: rgba(var(--leaf-rgb), .12); overflow: hidden; }
+.pbar .fi { height: 100%; border-radius: 0 4px 4px 0; background: var(--soft); opacity: .45; transition: width .35s; }
+.pbar.win .fi { background: var(--leaf); opacity: 1; }
+.pbar.na { opacity: .45; }
+.pbar .v { font-family: var(--mono); text-align: right; font-size: .8rem; }
+
+.sb-receipt { border-radius: 14px; padding: 20px 20px 18px; font-family: var(--mono); font-size: .84rem; }
+.sb-line { display: grid; grid-template-columns: 34px 1fr auto 28px; gap: 2px 10px; align-items: center; padding: 10px 0; border-bottom: 1px dotted var(--rule); animation: pop .3s ease both; }
+@keyframes pop { from { transform: scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+.sb-line .e { font-size: 1.5rem; grid-row: span 2; }
+.sb-line .n { font-family: var(--body); font-weight: 700; font-size: .95rem; }
+.sb-line .d { color: var(--soft); font-size: .74rem; grid-column: 2; }
+.sb-line .c { font-weight: 700; text-align: right; }
+.sb-line .s { grid-column: 3; text-align: right; font-size: .72rem; color: var(--leaf); font-weight: 700; }
+.x { font: inherit; border: 0; background: none; cursor: pointer; color: var(--soft); font-size: 1.1rem; grid-row: span 2; }
+.x:hover { color: var(--tomato); }
+.mix { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; margin-top: 14px; }
+.mix span { display: block; height: 100%; transition: flex-grow .4s; }
+.mix-key { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-family: var(--body); font-size: .8rem; color: var(--soft); }
+.mix-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.totals { margin-top: 14px; display: grid; gap: 6px; }
+.totals div { display: flex; justify-content: space-between; }
+.totals .big { font-size: 1.12rem; font-weight: 700; border-top: 1.5px solid var(--ink); padding-top: 10px; margin-top: 4px; }
+.saved-burst { margin-top: 14px; background: var(--tag); color: var(--tag-ink); border-radius: 12px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-family: var(--body); }
+.saved-burst b { font-family: var(--mono); font-size: 1.7rem; line-height: 1; }
+.saved-burst small { display: block; font-size: .8rem; opacity: .85; }
+
+/* ---------- Inflation time machine ---------- */
+.infl { margin-top: 26px; border-radius: 18px; padding: 20px; }
+.infl-top { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+.infl-read { display: flex; gap: 14px; align-items: center; }
+.infl-read .e { font-size: 3rem; line-height: 1; }
+.infl-read .p { font-family: var(--mono); font-weight: 700; font-size: 2rem; line-height: 1; display: block; }
+.infl-read .l { color: var(--soft); font-size: .85rem; }
+.delta { display: inline-block; font-family: var(--mono); font-weight: 700; font-size: .85rem; padding: 3px 9px; border-radius: 6px; margin-top: 6px; }
+.delta.up { background: var(--up); color: #fff; }
+.delta.down { background: var(--down); color: #fff; }
+.year-ctl { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center; }
+.play { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--leaf); color: #fff; font-size: 1rem; cursor: pointer; }
+.yr-big { font-family: var(--display); font-weight: 800; font-size: 2.6rem; line-height: 1; color: var(--leaf); }
+.ticks { display: flex; justify-content: space-between; font-family: var(--mono); font-size: .66rem; color: var(--soft); margin-top: 2px; }
+.chart-svg { width: 100%; height: auto; display: block; margin-top: 12px; overflow: visible; }
+.chart-svg text { font-family: var(--mono); font-size: 11px; fill: var(--soft); }
+.race { margin-top: 18px; display: grid; gap: 7px; }
+.race-row { display: grid; grid-template-columns: 26px 118px 1fr 70px; gap: 8px; align-items: center; font-size: .86rem; transition: transform .35s; }
+.race-row .e { font-size: 1.1rem; }
+.race-row .t { position: relative; height: 16px; }
+.race-row .t::before { content: ""; position: absolute; left: 30%; top: -3px; bottom: -3px; width: 1px; background: var(--rule); }
+.race-row .b { position: absolute; top: 0; height: 100%; transition: left .35s, width .35s, background .35s; }
+.race-row .v { font-family: var(--mono); font-weight: 700; text-align: right; font-size: .8rem; }
+.race-row[data-on="1"] { font-weight: 700; }
+@media (max-width: 520px) { .race-row { grid-template-columns: 22px 86px 1fr 60px; font-size: .78rem; } .infl-top { grid-template-columns: 1fr; } }
+.tip { position: fixed; z-index: 60; pointer-events: none; background: var(--ink); color: var(--bg); font-family: var(--mono); font-size: .76rem; padding: 6px 9px; border-radius: 6px; opacity: 0; transition: opacity .12s; white-space: nowrap; }
+
+/* ---------- Problem slider ---------- */
+.ex-wrap { margin-top: 26px; border-radius: 18px; padding: 20px; }
+.ex-view { overflow: hidden; border-radius: 14px; margin-top: 16px; touch-action: pan-y; }
+.ex-track { display: flex; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+.ex-slide { flex: 0 0 100%; display: grid; grid-template-columns: 190px 1fr; gap: 22px; align-items: center; padding: 8px 4px; }
+@media (max-width: 600px) { .ex-slide { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+.ring { width: 180px; height: 180px; }
+.ring text.v { font-family: var(--mono); font-weight: 700; font-size: 30px; fill: var(--ink); }
+.ring text.s { font-family: var(--body); font-size: 11px; fill: var(--soft); }
+.ex-slide .where { font-family: var(--mono); font-size: .74rem; font-weight: 700; letter-spacing: .07em; color: var(--tomato); text-transform: uppercase; }
+.ex-slide h3 { font-size: 1.6rem; margin-top: 4px; }
+.ex-slide p { color: var(--soft); margin-top: 8px; }
+.ex-slide .measure { margin-top: 10px; display: inline-block; font-size: .78rem; font-family: var(--mono); background: rgba(var(--leaf-rgb), .12); padding: 3px 9px; border-radius: 6px; color: var(--ink); }
+.ex-nav { display: grid; grid-template-columns: 44px 1fr 44px; gap: 12px; align-items: center; margin-top: 14px; }
+.ex-nav button.arrow, .walk-nav .arrow { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--rule); background: rgba(var(--surface-rgb), .7); color: var(--ink); font-size: 1.1rem; cursor: pointer; }
+.ex-nav button.arrow:disabled, .walk-nav .arrow:disabled { opacity: .35; cursor: default; }
+.dots { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.dots button { width: 9px; height: 9px; border-radius: 99px; border: 0; padding: 0; background: var(--rule); cursor: pointer; transition: width .25s, background .25s; }
+.dots button[aria-current="true"] { width: 26px; background: var(--leaf); }
+.ex-compare { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 680px) { .ex-compare { grid-template-columns: 1fr; } }
+.ex-compare h4 { margin: 0 0 8px; font-family: var(--display); font-size: .98rem; }
+.ex-compare .cap { color: var(--soft); font-size: .78rem; margin-top: 6px; }
+.cbar { display: grid; grid-template-columns: 104px 1fr 52px; gap: 10px; align-items: center; font-size: .86rem; padding: 4px; border-radius: 8px; cursor: pointer; }
+.cbar[data-on="1"] { background: rgba(var(--leaf-rgb), .12); font-weight: 700; }
+.cbar .tr { height: 14px; background: rgba(var(--leaf-rgb), .1); border-radius: 4px; position: relative; }
+.cbar .fi { height: 100%; border-radius: 0 4px 4px 0; background: var(--tomato); }
+.cbar .ref { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); opacity: .55; }
+.cbar .v { font-family: var(--mono); font-weight: 700; text-align: right; }
+
+/* ---------- How: walkthrough popup ---------- */
+.walk { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 18px; background: rgba(10,25,16,.28); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fadein .25s ease; }
+@keyframes fadein { from { opacity: 0; } }
+.walk-card { width: min(720px, 100%); max-height: calc(100vh - 36px); overflow: auto; border-radius: 22px; padding: 22px; background: rgba(var(--surface-rgb), .86); backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5); border: 1px solid var(--edge); box-shadow: 0 40px 80px -30px rgba(0,0,0,.45); }
+.walk-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.walk-top button { font: inherit; background: none; border: 0; color: var(--soft); cursor: pointer; font-weight: 600; }
+.walk-bar { height: 4px; border-radius: 4px; background: var(--rule); margin-top: 12px; overflow: hidden; }
+.walk-bar i { display: block; height: 100%; background: var(--leaf); transition: width .35s; }
+.walk-view { overflow: hidden; margin-top: 16px; touch-action: pan-y; }
+.walk-track { display: flex; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+.wslide { flex: 0 0 100%; padding: 2px; }
+.wslide .big-e { font-size: 3.2rem; line-height: 1; }
+.wslide h2 { font-size: clamp(1.5rem, 4vw, 2.1rem); margin-top: 10px; }
+.wslide p { color: var(--soft); margin-top: 10px; font-size: 1.02rem; max-width: 56ch; }
+.wvis { margin-top: 16px; border-radius: 14px; background: rgba(var(--leaf-rgb), .08); padding: 14px; font-size: .88rem; }
+.walk-nav { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; margin-top: 18px; }
+.wv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wv-chips span { background: rgba(var(--surface-rgb), .8); border: 1px solid var(--rule); border-radius: 999px; padding: 5px 11px; font-weight: 600; font-size: .82rem; }
+.wv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wv-grid > div { background: rgba(var(--surface-rgb), .8); border-radius: 10px; padding: 10px 12px; border: 1px solid var(--rule); min-width: 0; }
+.wv-grid b { font-family: var(--mono); }
+.wv-grid .win { outline: 2.5px solid var(--leaf); }
+.wv-match { font-family: var(--mono); font-size: .8rem; display: grid; gap: 6px; }
+.wv-match div { background: rgba(var(--surface-rgb), .8); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--rule); }
+.wv-match .arrow { text-align: center; border: 0; background: none; color: var(--leaf); font-weight: 800; }
+.wv-match .canon { background: var(--leaf); color: #fff; border-color: var(--leaf); text-align: center; font-weight: 700; }
+.replay { margin-top: 20px; }
+.how-rest[hidden] { display: none !important; }
+.reveal { animation: reveal .6s ease both; }
+@keyframes reveal { from { transform: translateY(16px); opacity: 0; } }
+
+/* ---------- How we're different ---------- */
+.vs-hero { margin-top: 24px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: stretch; }
+.vs-hero .side { border-radius: 16px; padding: 18px; min-width: 0; }
+.vs-hero .side.us { outline: 2.5px solid var(--leaf); }
+.vs-hero .vs { display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 1.4rem; color: var(--tomato); }
+.vs-hero h3 { font-size: 1.15rem; }
+.vs-hero ul { margin: 10px 0 0; padding-left: 18px; color: var(--soft); font-size: .93rem; }
+.vs-hero li { margin-top: 4px; }
+@media (max-width: 700px) { .vs-hero { grid-template-columns: 1fr; } .vs-hero .vs { padding: 2px; } }
+.vs-table td:first-child { width: 22%; }
+.vs-table td .why { display: block; color: var(--soft); font-size: .82rem; font-weight: 400; margin-top: 3px; }
+.edge { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 18px; }
+.edge .card .e { font-size: 2rem; }
+.fine { margin-top: 12px; color: var(--soft); font-size: .82rem; }
+
+/* ---------- Full aggregator ---------- */
+.agg { margin-top: 24px; display: grid; gap: 16px; }
+.agg > *, .agg-results > *, .quick > *, .sb > *, .infl, .ex-wrap { min-width: 0; }
+.agg-step { border-radius: 18px; padding: 18px; }
+.agg-step > header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.agg-step > header .sn { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; background: var(--leaf); color: #fff; display: grid; place-items: center; font-family: var(--mono); font-weight: 700; }
+.agg-step > header h3 { font-size: 1.1rem; }
+.agg-step > header p { color: var(--soft); font-size: .86rem; }
+.storechips { display: flex; flex-wrap: wrap; gap: 8px; }
+.storechips button { font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer; border-radius: 12px; padding: 10px 14px; border: 1.5px solid var(--rule); background: rgba(var(--surface-rgb), .5); color: var(--ink); display: inline-flex; gap: 8px; align-items: center; }
+.storechips button[aria-pressed="true"] { border-color: var(--ink); background: rgba(var(--surface-rgb), .92); }
+.storechips button[aria-pressed="false"] { opacity: .55; }
+.storechips .ck { width: 18px; height: 18px; border-radius: 5px; border: 2px solid var(--rule); display: grid; place-items: center; font-size: .7rem; color: #fff; }
+.storechips button[aria-pressed="true"] .ck { border-color: transparent; }
+.quick { display: grid; grid-template-columns: 1.1fr 1.5fr 1.2fr .8fr auto; gap: 10px; align-items: end; }
+@media (max-width: 860px) { .quick { grid-template-columns: 1fr 1fr; } .quick .btn { grid-column: 1 / -1; justify-content: center; } }
+.cattabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-top: 14px; scrollbar-width: thin; }
+.cattabs .pillbtn { flex-shrink: 0; }
+.cat-tools { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+.cat-tools input { flex: 1 1 220px; }
+.catalog { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; max-height: 560px; overflow-y: auto; padding: 2px 4px 4px 2px; }
+.food { border-radius: 14px; padding: 12px; display: grid; gap: 4px; background: rgba(var(--surface-rgb), calc(var(--glass-a) + .15)); border: 1px solid var(--edge); position: relative; transition: transform .15s, box-shadow .15s; }
+.food:hover { transform: translateY(-2px); box-shadow: 0 12px 26px -18px var(--shadow); }
+.food.in { outline: 2.5px solid var(--leaf); }
+.food .e { font-size: 2rem; line-height: 1.1; }
+.food .n { font-weight: 700; font-size: .92rem; line-height: 1.25; }
+.food .from { font-size: .75rem; color: var(--soft); }
+.food .from b { font-family: var(--mono); color: var(--leaf); }
+.food .sale { position: absolute; top: 10px; right: 10px; }
+.qty { display: grid; grid-template-columns: 30px 1fr 30px; gap: 4px; align-items: center; margin-top: 6px; }
+.qty button { width: 30px; height: 30px; border-radius: 8px; border: 1.5px solid var(--rule); background: rgba(var(--surface-rgb), .8); color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; }
+.qty button.add { grid-column: 1 / -1; width: 100%; background: var(--leaf); color: #fff; border-color: var(--leaf); font-size: .85rem; }
+.qty output { text-align: center; font-family: var(--mono); font-weight: 700; font-size: .82rem; }
+.agg-results { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .agg-results { grid-template-columns: 1fr; } }
+.kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.kpis .kpi .v { font-size: 1.4rem; }
+.grand { margin-top: 12px; border-radius: 16px; padding: 18px 20px; background: linear-gradient(135deg, var(--leaf), #2FA35E); color: #fff; display: grid; gap: 4px; }
+.grand .l { opacity: .9; font-weight: 600; font-size: .9rem; }
+.grand .v { font-family: var(--mono); font-weight: 700; font-size: clamp(2rem, 6vw, 2.8rem); line-height: 1; }
+.grand .s { font-size: .88rem; opacity: .92; }
+.trip-line .e2 { margin-right: 6px; }
+.miss { color: var(--tomato); font-weight: 700; }
+.catbars { display: grid; gap: 6px; margin-top: 10px; }
+.catbar { display: grid; grid-template-columns: 26px 1fr 70px; gap: 8px; align-items: center; font-size: .84rem; }
+.catbar .tr { height: 12px; border-radius: 4px; background: rgba(var(--leaf-rgb), .1); overflow: hidden; }
+.catbar .fi { height: 100%; background: var(--leaf); border-radius: 0 4px 4px 0; }
+.catbar .v { font-family: var(--mono); text-align: right; font-size: .78rem; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+</style>
+
+<!-- Shared SVG symbols -->
+<!-- Shared SVG symbols -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-bag" viewBox="0 0 64 64"><path d="M14 22h36l-3 34H17z" fill="var(--leaf)"/><path d="M24 22v-5a8 8 0 0 1 16 0v5" fill="none" stroke="var(--ink)" stroke-width="3"/><circle cx="26" cy="12" r="0" fill="none"/><path d="M30 10c2-6 9-7 12-5-3 1-6 4-12 5z" fill="var(--leaf)"/><rect x="20" y="30" width="24" height="4" rx="2" fill="var(--tag)"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 64 64"><path d="M8 30 30 8h24v24L32 54z" fill="var(--tag)"/><circle cx="44" cy="20" r="4" fill="var(--bg)"/><text x="25" y="40" font-family="JetBrains Mono, monospace" font-weight="700" font-size="14" fill="var(--tag-ink)" transform="rotate(-45 25 36)">$</text></symbol>
+    <symbol id="i-scale" viewBox="0 0 64 64"><path d="M32 10v44M16 54h32" stroke="var(--ink)" stroke-width="3" fill="none"/><path d="M10 20h44" stroke="var(--ink)" stroke-width="3"/><path d="M10 20 4 36h12zM54 20l-6 16h12z" fill="var(--leaf)"/><path d="M4 36a6 4 0 0 0 12 0M48 36a6 4 0 0 0 12 0" fill="var(--tag)"/></symbol>
+    <symbol id="i-plate" viewBox="0 0 64 64"><circle cx="32" cy="34" r="22" fill="var(--surface)" stroke="var(--ink)" stroke-width="3"/><circle cx="32" cy="34" r="14" fill="var(--leaf-wash)"/><circle cx="27" cy="31" r="5" fill="var(--tomato)"/><circle cx="37" cy="36" r="5" fill="var(--leaf)"/><circle cx="33" cy="28" r="3" fill="var(--tag)"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 64 64"><path d="M6 12h8l6 30h30l6-22H17" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><rect x="20" y="22" width="12" height="12" rx="2" fill="var(--tomato)"/><rect x="34" y="18" width="12" height="16" rx="2" fill="var(--leaf)"/><circle cx="24" cy="50" r="4" fill="var(--ink)"/><circle cx="46" cy="50" r="4" fill="var(--ink)"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 64 64"><path d="M32 58S14 38 14 26a18 18 0 0 1 36 0c0 12-18 32-18 32z" fill="var(--tomato)"/><circle cx="32" cy="26" r="7" fill="var(--surface)"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="var(--surface)" stroke="var(--ink)" stroke-width="3"/><path d="M32 18v14l10 6" stroke="var(--tomato)" stroke-width="3.5" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 64 64"><path d="M32 20c-8-6-22-2-20 14 2 14 10 22 20 18 10 4 18-4 20-18 2-16-12-20-20-14z" fill="var(--tomato)"/><path d="M32 20c0-6 3-10 8-12" stroke="var(--ink)" stroke-width="3" fill="none"/><path d="M34 14c6-4 12-2 12-2s-4 6-12 2z" fill="var(--leaf)"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 64 64"><rect x="18" y="6" width="28" height="52" rx="5" fill="var(--ink)"/><rect x="21" y="12" width="22" height="38" rx="2" fill="var(--surface)"/><rect x="24" y="16" width="16" height="4" rx="1" fill="var(--leaf)"/><rect x="24" y="24" width="12" height="3" rx="1" fill="var(--soft)"/><rect x="24" y="30" width="14" height="3" rx="1" fill="var(--soft)"/><rect x="24" y="40" width="16" height="6" rx="2" fill="var(--tag)"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 64 64"><path d="M32 6l6 20 20 6-20 6-6 20-6-20-20-6 20-6z" fill="var(--tag)"/><circle cx="50" cy="14" r="4" fill="var(--leaf)"/></symbol>
+  </defs>
+</svg>
+
+<!-- Floating food layer that sits behind every glass panel -->
+<div class="food-bg" id="foodBg" aria-hidden="true"></div>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<header class="site">
+  <div class="wrap bar">
+    <button type="button" class="brand" data-go="home">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 30 30 8h24v24L32 54z" fill="#FFD43B"/><circle cx="44" cy="20" r="4" fill="#1E7F47"/></svg>
+      The Grocery Ledger
+    </button>
+    <nav class="tabs" aria-label="Pages">
+      <button type="button" data-go="home">Home</button>
+      <button type="button" data-go="problem">The problem</button>
+      <button type="button" data-go="how">How it works</button>
+      <button type="button" data-go="demo">Aggregator</button>
+      <button type="button" data-go="roadmap">Roadmap</button>
+      <button type="button" data-go="team">Team</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<!-- ================= HOME ================= -->
+<section class="page wrap" id="p-home" data-page="home">
+  <div class="hero hero-glass">
+    <div>
+      <span class="eyebrow">Capstone project · Bridgeport, CT</span>
+      <h1>Same groceries. Different prices. <em>We find the cheapest cart.</em></h1>
+      <p class="lede">The Grocery Ledger compares prices across local stores and turns them into a meal plan that fits your budget. Less time checking apps, more money left at the end of the week.</p>
+      <div class="cta-row">
+        <button type="button" class="btn primary" data-go="how">See how it works →</button>
+        <button type="button" class="btn ghost" data-jump="sample">Build a sample basket ↓</button>
+      </div>
+    </div>
+    <svg class="hero-art" viewBox="0 0 400 360" role="img" aria-label="Illustration of a grocery bag full of produce with yellow price tags">
+      <circle cx="200" cy="190" r="160" fill="var(--leaf-wash)" opacity=".7"/>
+      <path d="M150 120c-10-50 20-80 40-90-6 30-10 60-20 92z" fill="var(--leaf)"/>
+      <path d="M165 118c4-40 30-60 52-62-14 22-26 44-36 66z" fill="#2FA35E"/>
+      <circle cx="230" cy="118" r="34" fill="var(--tomato)"/>
+      <path d="M230 86c-4-10 0-18 8-22" stroke="var(--ink)" stroke-width="4" fill="none"/>
+      <path d="M236 76c12-8 24-2 24-2s-10 12-24 2z" fill="var(--leaf)"/>
+      <ellipse cx="275" cy="130" rx="18" ry="34" transform="rotate(30 275 130)" fill="var(--tag)"/>
+      <rect x="110" y="104" width="38" height="56" rx="6" fill="var(--surface)" stroke="var(--ink)" stroke-width="3"/>
+      <rect x="110" y="118" width="38" height="14" fill="#5BA9E0"/>
+      <path d="M96 150h208l-18 170H114z" fill="#C79A5B"/>
+      <path d="M96 150h208l-4 30H100z" fill="#B3874A"/>
+      <path d="M150 210h100" stroke="#8E6A38" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+      <g transform="rotate(-8 92 236)"><path d="M40 210h96v54H54l-14-14z" fill="var(--tag)"/><text x="52" y="232" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="var(--tag-ink)">EGGS</text><text x="52" y="256" font-family="JetBrains Mono, monospace" font-size="20" font-weight="700" fill="var(--tag-ink)">$2.49</text></g>
+      <g transform="rotate(7 320 260)"><path d="M272 236h96v54h-82l-14-14z" fill="var(--tag)"/><text x="284" y="258" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="var(--tag-ink)">RICE /LB</text><text x="284" y="282" font-family="JetBrains Mono, monospace" font-size="20" font-weight="700" fill="var(--tag-ink)">$1.19</text></g>
+      <g transform="translate(290 40)"><circle r="30" fill="var(--tomato)"/><text x="0" y="-2" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="15" fill="#fff">SAVE</text><text x="0" y="15" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700" font-size="13" fill="#fff">30%</text></g>
+    </svg>
+  </div>
+
+  <!-- ---------- Sample basket ---------- -->
+  <div class="block" id="sample">
+    <div class="sec-title">
+      <div>
+        <span class="kicker">Try it · sample basket</span>
+        <h2 style="font-size:clamp(1.5rem,3.6vw,2.1rem);margin-top:6px">Build a basket of proteins, carbs &amp; fruit</h2>
+        <p class="intro" style="margin-top:10px;color:var(--soft);max-width:60ch">Pick a food, pick a store (or let us find the cheapest), set the pounds, and watch the savings add up at the bottom.</p>
+      </div>
+    </div>
+
+    <div class="sb">
+      <div class="sb-builder glass">
+        <div class="sb-cats" role="group" aria-label="Food group">
+          <button type="button" class="sb-cat" data-sbcat="protein" aria-pressed="true"><span class="e">🥩</span>Protein<small id="cnt-protein"></small></button>
+          <button type="button" class="sb-cat" data-sbcat="carbs" aria-pressed="false"><span class="e">🍚</span>Carbs<small id="cnt-carbs"></small></button>
+          <button type="button" class="sb-cat" data-sbcat="fruit" aria-pressed="false"><span class="e">🍓</span>Fruit<small id="cnt-fruit"></small></button>
+        </div>
+        <div class="sb-form">
+          <label class="field full"><span>Food</span><select id="sbItem"></select></label>
+          <label class="field full"><span>Store</span><select id="sbStore"></select></label>
+          <div class="field full"><span>Amount (lb)</span>
+            <div class="lb-row">
+              <button type="button" data-lb="-0.5" aria-label="Less">−</button>
+              <input type="range" id="sbLb" min="0.5" max="15" step="0.5" value="2" aria-label="Pounds">
+              <button type="button" data-lb="0.5" aria-label="More">+</button>
+              <output id="sbLbOut">2.0 lb</output>
+            </div>
+          </div>
+          <button type="button" class="btn solid full" id="sbAdd" style="justify-content:center">Add to basket</button>
+        </div>
+        <div class="preview" aria-live="polite">
+          <h4><span class="e" id="pvE">🍗</span><span id="pvName">Chicken breast</span></h4>
+          <div class="pbars" id="pvBars"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sb-receipt receipt" style="max-width:none">
+          <div class="r-head"><span>Your sample basket</span><span id="sbCount">0 items</span></div>
+          <div id="sbLines"></div>
+          <div class="mix" id="sbMix" aria-hidden="true"></div>
+          <div class="mix-key" id="sbMixKey"></div>
+          <div class="totals">
+            <div><span>Average shelf price, same items</span><span id="sbAvg">$0.00</span></div>
+            <div><span>Priciest store, same items</span><span id="sbMax">$0.00</span></div>
+            <div class="big"><span>Your basket</span><span id="sbTotal">$0.00</span></div>
+          </div>
+          <div class="saved-burst"><span><strong>Total saved</strong><small>vs. paying the average shelf price</small></span><b id="sbSaved">$0.00</b></div>
+          <div class="toolbar"><button type="button" class="btn line" id="sbCheap">✨ Switch all to cheapest</button><button type="button" class="btn line" id="sbClear">Clear</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="cta-row"><button type="button" class="btn primary" data-go="demo">Open the full aggregator (260+ foods) →</button></div>
+  </div>
+
+  <!-- ---------- Inflation ---------- -->
+  <div class="block" id="inflation">
+    <span class="kicker">Food inflation · 2015 → 2026</span>
+    <h2 style="font-size:clamp(1.5rem,3.6vw,2.1rem);margin-top:6px">Slide through a decade of grocery prices</h2>
+    <p class="intro" style="margin-top:10px;color:var(--soft);max-width:62ch">Pick a food, then drag the year. The line grows as you go, and the bars below show how every item has moved since 2015.</p>
+
+    <div class="infl glass">
+      <div class="seg-row" id="inflChips" role="group" aria-label="Choose a food"></div>
+      <div class="infl-top" style="margin-top:18px">
+        <div class="infl-read">
+          <span class="e" id="inE">🥩</span>
+          <div><span class="l" id="inName">Ground beef</span><span class="p" id="inPrice">$0</span><span class="l" id="inUnit">per lb</span><br><span class="delta up" id="inDelta">+0%</span></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:end"><span class="l" style="color:var(--soft);font-size:.85rem">Year</span><span class="yr-big" id="inYear">2026</span></div>
+          <div class="year-ctl"><button type="button" class="play" id="inPlay" aria-label="Play years">▶</button><div><input type="range" id="inSlider" min="2015" max="2026" step="1" value="2026" aria-label="Year"><div class="ticks"><span>2015</span><span>2018</span><span>2021</span><span>2024</span><span>2026</span></div></div></div>
+        </div>
+      </div>
+      <svg class="chart-svg" id="inChart" viewBox="0 0 640 240" role="img" aria-label="Price over time for the selected food"></svg>
+      <h3 style="font-size:1rem;margin-top:22px">Change since 2015, every item, in <span id="inYear2">2026</span></h3>
+      <p style="color:var(--soft);font-size:.82rem;margin-top:2px">Red = more expensive than 2015 · green = cheaper. Tap a row to chart it.</p>
+      <div class="race" id="inRace"></div>
+      <details style="margin-top:16px"><summary style="cursor:pointer;color:var(--soft);font-size:.86rem">Show the numbers as a table</summary><div class="table-wrap" style="margin-top:10px"><table id="inTable"></table></div></details>
+      <p class="sources" style="margin-top:14px">Food prices: U.S. Bureau of Labor Statistics average retail prices (U.S. city average) via FRED, each year shown as the average of its January and July readings. Coffee 2018 uses January only; 2019 is estimated (dotted). Tap water: Food &amp; Water Watch average household bill, 2015 and 2025 reported; years between are a straight-line estimate (dotted).</p>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>Explore the project</h2>
+    <div class="grid g3">
+      <button type="button" class="card link-card" data-go="problem"><svg class="icon"><use href="#i-apple"/></svg><h3>The problem</h3><p>Food insecurity in Connecticut and around the world, in numbers you can slide through.</p><span class="go">Read more →</span></button>
+      <button type="button" class="card link-card" data-go="how"><svg class="icon"><use href="#i-cart"/></svg><h3>How it works</h3><p>A six-step walkthrough, then how we stack up against Gofer.</p><span class="go">Read more →</span></button>
+      <button type="button" class="card link-card" data-go="demo"><svg class="icon"><use href="#i-tag"/></svg><h3>The aggregator</h3><p>260+ foods, five stores, one cheapest cart and your total savings.</p><span class="go">Try it →</span></button>
+    </div>
+  </div>
+
+  <div class="quote"><p>We can't fix food insecurity outright. But we can make it easier for someone to stretch a grocery budget further.</p><span>The goal behind this project</span></div>
+</section>
+
+<!-- ================= PROBLEM ================= -->
+<section class="page wrap" id="p-problem" data-page="problem" hidden>
+  <div class="page-head glassy">
+    <span class="eyebrow">The problem</span>
+    <h1>Millions of families can't count on having enough food</h1>
+    <p class="lede">Food insecurity means a household doesn't always have reliable access to enough food for an active, healthy life, usually because money runs out. It's more common than most people expect.</p>
+  </div>
+
+  <div class="block">
+    <h2>The numbers</h2>
+    <div class="tags">
+      <div class="tag"><span class="big">13.5%</span><span class="what">of U.S. households were food insecure at some point in 2023 — about 18 million households.</span><span class="src">USDA ERS, 2023 data</span></div>
+      <div class="tag"><span class="big">47.4M</span><span class="what">people lived in those food-insecure households, including millions of children.</span><span class="src">USDA ERS, 2023 data</span></div>
+      <div class="tag"><span class="big">14.3%</span><span class="what">of Connecticut residents were food insecure in 2023 — about 1 in 7.</span><span class="src">Feeding America, Map the Meal Gap</span></div>
+      <div class="tag"><span class="big">266M</span><span class="what">people in 47 countries faced high levels of acute food insecurity in 2025.</span><span class="src">Global Report on Food Crises 2026</span></div>
+    </div>
+  </div>
+
+  <!-- Example slider -->
+  <div class="block">
+    <h2>Close to home, and around the world</h2>
+    <p class="intro">Three Connecticut cities and three of the hardest-hit places on earth. Slide through them, or tap a bar to jump.</p>
+    <div class="ex-wrap glass">
+      <div class="seg-row" role="group" aria-label="Filter examples">
+        <button type="button" class="pillbtn" data-exf="all" aria-pressed="true">All six</button>
+        <button type="button" class="pillbtn" data-exf="ct" aria-pressed="false">📍 Connecticut</button>
+        <button type="button" class="pillbtn" data-exf="world" aria-pressed="false">🌍 Worldwide</button>
+      </div>
+      <div class="ex-view" id="exView"><div class="ex-track" id="exTrack"></div></div>
+      <div class="ex-nav">
+        <button type="button" class="arrow" id="exPrev" aria-label="Previous example">←</button>
+        <div><input type="range" id="exRange" min="0" max="5" step="1" value="0" aria-label="Example"><div class="dots" id="exDots" style="margin-top:6px"></div></div>
+        <button type="button" class="arrow" id="exNext" aria-label="Next example">→</button>
+      </div>
+      <div class="ex-compare">
+        <div><h4>📍 Connecticut cities</h4><div id="exCT"></div><p class="cap">Share of residents food insecure. Black line = statewide rate (14.3%).</p></div>
+        <div><h4>🌍 Worldwide hotspots</h4><div id="exW"></div><p class="cap">Share of the analysed population facing high levels of acute food insecurity (IPC Phase 3+), 2025. A different, more severe measure than the U.S. one.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>It's been getting worse at home</h2>
+    <p class="intro">The share of U.S. households facing food insecurity dropped during pandemic-era support, then climbed as food prices rose.</p>
+    <div class="chart-card">
+      <h3>U.S. households that were food insecure</h3>
+      <p class="cap">Percent of all households, by year (USDA)</p>
+      <div class="bars">
+        <div class="bar-row"><span>2021</span><div class="bar-track"><div class="bar-fill" style="width:61%"></div></div><span class="v">10.2%</span></div>
+        <div class="bar-row"><span>2022</span><div class="bar-track"><div class="bar-fill" style="width:77%"></div></div><span class="v">12.8%</span></div>
+        <div class="bar-row"><span>2023</span><div class="bar-track"><div class="bar-fill hot" style="width:81%"></div></div><span class="v">13.5%</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>What the levels mean</h2>
+    <p class="intro">The USDA sorts households into levels. Food insecurity isn't only about going hungry. It also covers the stress and trade-offs that come before that.</p>
+    <div class="ladder">
+      <div class="rung"><span class="dot" style="background:var(--leaf)"></span><div><h3>Food secure</h3><p>The household can reliably get enough food all year.</p></div></div>
+      <div class="rung"><span class="dot" style="background:var(--tag)"></span><div><h3>Low food security</h3><p>People cut quality and variety, buy cheaper and less healthy food, but don't usually eat less.</p></div></div>
+      <div class="rung"><span class="dot" style="background:var(--tomato)"></span><div><h3>Very low food security</h3><p>People skip meals or eat less because there isn't enough money for food.</p></div></div>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>Where grocery prices come in</h2>
+    <div class="grid g3">
+      <div class="card"><svg class="icon"><use href="#i-tag"/></svg><h3>Prices vary a lot</h3><p>The same dozen eggs can cost very different amounts at stores a few minutes apart.</p></div>
+      <div class="card"><svg class="icon"><use href="#i-clock"/></svg><h3>Comparing takes time</h3><p>Checking five store apps and weekly flyers is time most busy families don't have.</p></div>
+      <div class="card"><svg class="icon"><use href="#i-plate"/></svg><h3>Cheap isn't a meal</h3><p>A list of low prices doesn't tell you what to cook. People need a plan, not a spreadsheet.</p></div>
+    </div>
+  </div>
+
+  <p class="sources">Sources: <a href="https://www.wrtv.com/?p=2668099" target="_blank" rel="noopener">USDA 2023 Household Food Security report coverage</a> · <a href="https://spotlightonpoverty.org/news/usda-report-shows-nearly-50-million-americans-facing-hunger/" target="_blank" rel="noopener">Spotlight on Poverty</a> · <a href="https://www.ctpublic.org/news/2026-01-07/food-insecurity-connecticut" target="_blank" rel="noopener">Connecticut Public (Connecticut Foodshare city rates, Map the Meal Gap)</a> · <a href="https://joint-research-centre.ec.europa.eu/jrc-news-and-updates/food-crises-no-respite-14-m-people-suffer-most-severe-level-food-insecurity-2025-2026-04-24_en" target="_blank" rel="noopener">Global Report on Food Crises 2026 (EU JRC)</a> · <a href="https://www.statista.com/chart/36142/share-of-the-population-facing-high-levels-of-acute-food-insecurity/" target="_blank" rel="noopener">Statista</a></p>
+
+  <nav class="pager"><button type="button" data-go="home"><small>← Previous</small><span>Home</span></button><button type="button" class="next" data-go="how"><small>Next →</small><span>How it works</span></button></nav>
+</section>
+
+<!-- ================= HOW ================= -->
+<section class="page wrap" id="p-how" data-page="how" hidden>
+  <div class="page-head glassy">
+    <span class="eyebrow">How it works</span>
+    <h1>From messy shelves to your cheapest cart</h1>
+    <p class="lede">Every store prices, names and packages food differently. The Grocery Ledger untangles all of it, then hands you one simple answer: where to buy each thing, what to cook, and how much you kept in your pocket.</p>
+    <button type="button" class="btn tagbtn replay" id="walkOpen">▶ Walk me through it, step by step</button>
+  </div>
+
+  <!-- Popup walkthrough -->
+  <div class="walk" id="walk" hidden role="dialog" aria-modal="true" aria-labelledby="walkLabel">
+    <div class="walk-card">
+      <div class="walk-top"><span class="kicker" id="walkLabel">How it works · step <span id="wNum">1</span> of <span id="wTot">6</span></span><button type="button" id="walkSkip">Skip to the comparison →</button></div>
+      <div class="walk-bar"><i id="wBar"></i></div>
+      <div class="walk-view" id="wView"><div class="walk-track" id="wTrack">
+
+        <div class="wslide"><div class="big-e">🛒</div><h2>Start with your list (or just a budget)</h2>
+          <p>Tell us what you need this week. Browse by food group: proteins, seafood, carbs, produce, drinks, spices. Or type a budget and let the planner fill the cart for you.</p>
+          <div class="wvis"><div class="wv-chips"><span>🍗 Chicken thighs · 3 lb</span><span>🍚 Jasmine rice · 2 lb</span><span>🥦 Broccoli · 1 lb</span><span>🍌 Bananas · 2 lb</span><span>🥚 Eggs · 1 dozen</span><span>💰 Budget: $60</span></div></div></div>
+
+        <div class="wslide"><div class="big-e">📍</div><h2>We scout every shelf in town</h2>
+          <p>Every morning the Ledger checks five or more Bridgeport-area stores: their websites, weekly flyers, sale prices and when those sales end. Each price is time-stamped, so you always know how fresh it is.</p>
+          <div class="wvis"><div class="wv-chips"><span>🔴 Stop &amp; Shop · 6:02 AM</span><span>🔵 ShopRite · 6:05 AM</span><span>🟢 Aldi · 6:09 AM</span><span>🟡 Price Rite · 6:11 AM</span><span>🟣 Walmart · 6:14 AM</span></div></div></div>
+
+        <div class="wslide"><div class="big-e">🔎</div><h2>Same food, different names. We match them.</h2>
+          <p>"Great Value Long Grain Enriched Rice, 10 lb" and "Bowl &amp; Basket Long Grain Rice 5lb" are the same thing written two ways. Our matcher reads the brand, key words and package size so it compares like with like, and flags anything it isn't sure about.</p>
+          <div class="wvis wv-match"><div>Great Value Long Grain Enriched Rice, 10 lb</div><div>Bowl &amp; Basket Long Grain Enriched Rice 5lb</div><div>Earthly Grains Long Grain White Rice 3 lb</div><div class="arrow">↓ matched ↓</div><div class="canon">Long grain white rice</div></div></div>
+
+        <div class="wslide"><div class="big-e">⚖️</div><h2>The real price is the price per pound</h2>
+          <p>A bigger bag can look more expensive and still be the better deal. We convert every item to price per pound, ounce or egg, so a big package never hides a bad deal.</p>
+          <div class="wvis wv-grid"><div>2 lb bag<br><b>$4.00</b><br><small>= $2.00 / lb</small></div><div class="win">5 lb bag<br><b>$7.00</b><br><small>= $1.40 / lb ✓ better deal</small></div></div></div>
+
+        <div class="wslide"><div class="big-e">🧭</div><h2>Your cheapest trip, your way</h2>
+          <p>Choose how many stores you'll actually visit: one, up to two, or as many as it takes. The optimizer tries every combination, counts whole packages (no half bags of rice), and returns the lowest total.</p>
+          <div class="wvis wv-grid"><div>🟢 Aldi<br><b>$31.42</b><br><small>chicken, rice, bananas, eggs</small></div><div>🟡 Price Rite<br><b>$9.18</b><br><small>broccoli, spices</small></div></div></div>
+
+        <div class="wslide"><div class="big-e">🍽️</div><h2>Meals, a list, and money saved</h2>
+          <p>You leave with a store-by-store shopping list, meal ideas built from what's already in your cart, and a clear number: how much you saved compared to the usual shelf price.</p>
+          <div class="wvis"><div class="wv-chips"><span>🍗 Chicken &amp; rice bowls</span><span>🍳 Egg fried rice</span><span>🍌 Banana oat pancakes</span><span style="background:var(--tag);color:var(--tag-ink);border-color:var(--tag)">You saved $14.86 💸</span></div></div></div>
+
+      </div></div>
+      <div class="walk-nav">
+        <button type="button" class="arrow" id="wPrev" aria-label="Previous step">←</button>
+        <div class="dots" id="wDots"></div>
+        <button type="button" class="btn solid" id="wNext">Next →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="how-rest" id="howRest" hidden>
+    <!-- How we're different -->
+    <div class="block" id="different">
+      <span class="kicker">How we're different</span>
+      <h2 style="margin-top:6px">The Grocery Ledger vs. Gofer (gofer.run)</h2>
+      <p class="intro">Gofer is the closest tool we found, and it's a good one. It lets shoppers compare a grocery list across nearby stores before they go. Here's what it does well, and where we take a different path.</p>
+
+      <div class="vs-hero">
+        <div class="side glass">
+          <span class="kicker" style="color:var(--soft)">Gofer · gofer.run</span>
+          <h3 style="margin-top:6px">A price-comparison app for shoppers</h3>
+          <ul>
+            <li>Compares a list across nearby stores</li>
+            <li>Unit pricing, weekly flyer specials and price-match help</li>
+            <li>Recipes that drop ingredients onto your list</li>
+            <li>Free on the App Store and Google Play</li>
+          </ul>
+        </div>
+        <div class="vs">VS</div>
+        <div class="side glass us">
+          <span class="kicker">The Grocery Ledger</span>
+          <h3 style="margin-top:6px">A budget planner built to fight food insecurity</h3>
+          <ul>
+            <li>Built for Connecticut stores, starting in Bridgeport</li>
+            <li>Plans the week's meals around your budget</li>
+            <li>Picks the cheapest trip for 1, 2 or any number of stores</li>
+            <li>Works on the web, with no download needed</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="table-wrap vs-table">
+        <table>
+          <thead><tr><th></th><th>Gofer</th><th>The Grocery Ledger</th></tr></thead>
+          <tbody>
+            <tr><td>Where it works</td><td>Appears Canada-focused: its examples are Canadian chains (Valumart, Giant Tiger) and its App Store link is the Canadian store</td><td class="yes">U.S., starting with Bridgeport, CT stores<span class="why">Stop &amp; Shop, ShopRite, Aldi and more</span></td></tr>
+            <tr><td>How you use it</td><td class="no">Phone app only<span class="why">No web version mentioned</span></td><td class="yes">Website first, app later<span class="why">Works on a school or library computer, no download</span></td></tr>
+            <tr><td>The main question it answers</td><td>"Where is my list cheaper?"</td><td class="yes">"How do I feed my household on $X this week?"</td></tr>
+            <tr><td>Meal planning</td><td>Recipes that add ingredients to a list</td><td class="yes">Budget-first weekly plan built from the cheapest ingredients<span class="why">Meals adapt to what's in your cart</span></td></tr>
+            <tr><td>Trip planning</td><td>Compares your list across the stores you pick</td><td class="yes">Optimizer with a store limit (1, 2 or any)<span class="why">Counts whole packages, so totals match the register</span></td></tr>
+            <tr><td>Savings shown</td><td>Which store is cheaper</td><td class="yes">Exact dollars saved vs. average and priciest shelf price</td></tr>
+            <tr><td>Price freshness</td><td class="no">Not described publicly</td><td class="yes">Every price time-stamped; old prices flagged</td></tr>
+            <tr><td>How it works</td><td class="no">Method not documented</td><td class="yes">Open, documented pipeline<span class="why">Collect → match → normalize → optimize → plan</span></td></tr>
+            <tr><td>Who it's for</td><td>Shoppers in general</td><td class="yes">Families on a budget, students, anyone stretching a food budget</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="edge">
+        <div class="card"><span class="e">🎯</span><h3>A mission, not just a price list</h3><p>We start from the food insecurity problem. Savings matter because they turn into meals.</p></div>
+        <div class="card"><span class="e">🧮</span><h3>One answer, not five tabs</h3><p>Gofer tells you where a list is cheaper. We plan the whole trip and the meals that come out of it.</p></div>
+        <div class="card"><span class="e">🗺️</span><h3>Local by design</h3><p>Connecticut stores, Connecticut prices, tested with Connecticut shoppers.</p></div>
+      </div>
+      <p class="fine">Gofer details come from its public homepage (gofer.run), checked December 2026. Where the page doesn't say, we write "not described" rather than guessing.</p>
+    </div>
+
+    <div class="block">
+      <h2>The six steps at a glance</h2>
+      <div class="pipe" role="list">
+        <div class="pipe-node" role="listitem"><svg><use href="#i-phone"/></svg><strong>List</strong><span>Your foods or your budget</span></div><div class="pipe-arrow" aria-hidden="true">→</div>
+        <div class="pipe-node" role="listitem"><svg><use href="#i-pin"/></svg><strong>Scout</strong><span>5+ stores, every morning</span></div><div class="pipe-arrow" aria-hidden="true">→</div>
+        <div class="pipe-node" role="listitem"><svg><use href="#i-tag"/></svg><strong>Match</strong><span>Same food, any name</span></div><div class="pipe-arrow" aria-hidden="true">→</div>
+        <div class="pipe-node" role="listitem"><svg><use href="#i-scale"/></svg><strong>Per lb</strong><span>The real price</span></div><div class="pipe-arrow" aria-hidden="true">→</div>
+        <div class="pipe-node" role="listitem"><svg><use href="#i-cart"/></svg><strong>Optimize</strong><span>Cheapest trip</span></div><div class="pipe-arrow" aria-hidden="true">→</div>
+        <div class="pipe-node" role="listitem"><svg><use href="#i-plate"/></svg><strong>Plan</strong><span>Meals + savings</span></div>
+      </div>
+    </div>
+
+    <div class="callout">
+      <svg><use href="#i-tag"/></svg>
+      <div><h3>Quick term: unit price</h3><p>The price per ounce, pound or count. A $4 bag of 2 lb rice costs $2/lb, while a $7 bag of 5 lb costs $1.40/lb. Unit prices are how the app compares fairly.</p></div>
+    </div>
+
+    <div class="block">
+      <h2>Starting stores</h2>
+      <p class="intro">Phase 1 targets at least five stores shoppers in the Bridgeport area already use.</p>
+      <div class="chips">
+        <span class="chip"><i></i>Stop &amp; Shop</span><span class="chip"><i></i>ShopRite</span><span class="chip"><i></i>Aldi</span>
+        <span class="chip tbd"><i></i>Store 4 · to be confirmed</span><span class="chip tbd"><i></i>Store 5 · to be confirmed</span>
+      </div>
+    </div>
+
+    <div class="block">
+      <h2>Who it's for</h2>
+      <div class="grid g3">
+        <div class="card"><svg class="icon"><use href="#i-bag"/></svg><h3>Families on a budget</h3><p>Stretch a fixed weekly amount and still put balanced meals on the table.</p></div>
+        <div class="card"><svg class="icon"><use href="#i-phone"/></svg><h3>Students</h3><p>Cook cheaply between classes without guessing which store is cheapest.</p></div>
+        <div class="card"><svg class="icon"><use href="#i-apple"/></svg><h3>Anyone eating healthier</h3><p>Find affordable ingredients that match a diet instead of falling back on processed food.</p></div>
+      </div>
+    </div>
+
+    <div class="cta-row" style="margin-top:40px"><button type="button" class="btn primary" data-go="demo">Try the aggregator →</button></div>
+  </div>
+
+  <nav class="pager"><button type="button" data-go="problem"><small>← Previous</small><span>The problem</span></button><button type="button" class="next" data-go="demo"><small>Next →</small><span>Aggregator</span></button></nav>
+</section>
+
+<!-- ================= DEMO / AGGREGATOR ================= -->
+<section class="page wrap" id="p-demo" data-page="demo" hidden>
+  <div class="page-head glassy">
+    <span class="eyebrow">The aggregator</span>
+    <h1>Build your whole grocery run</h1>
+    <p class="lede">Choose your stores, fill a cart from 260+ foods (every cut, every fish, every spice), and the Ledger splits it across stores for the lowest total, then shows exactly what you saved.</p>
+    <span class="demo-flag"><b>EXAMPLE DATA</b> Store prices are made up to show how it works. They are not live.</span>
+  </div>
+
+  <div class="agg">
+    <div class="agg-step glass">
+      <header><span class="sn">1</span><div><h3>Pick your stores</h3><p>Choose one or more. The optimizer only uses the stores you select.</p></div></header>
+      <div class="storechips" id="aStores"></div>
+    </div>
+
+    <div class="agg-step glass">
+      <header><span class="sn">2</span><div><h3>Fill your cart</h3><p>Use the quick-add dropdowns, or browse the aisles below.</p></div></header>
+      <div class="quick">
+        <label class="field"><span>Aisle</span><select id="qCat"></select></label>
+        <label class="field"><span>Food</span><select id="qItem"></select></label>
+        <label class="field"><span>Store</span><select id="qStore"></select></label>
+        <label class="field"><span id="qUnitLbl">Amount (lb)</span><input type="number" id="qQty" min="0.5" step="0.5" value="1"></label>
+        <button type="button" class="btn solid" id="qAdd">Add</button>
+      </div>
+      <div class="cattabs" id="aCats" role="group" aria-label="Aisles"></div>
+      <div class="cat-tools"><input type="search" id="aSearch" placeholder="Search 260+ foods… try “salmon”, “adobo”, “oat milk”" aria-label="Search foods"></div>
+      <div class="catalog" id="aGrid"></div>
+    </div>
+
+    <div class="agg-step glass">
+      <header><span class="sn">3</span><div><h3>How do you want to shop?</h3><p>Fewer stores means fewer trips. More stores usually means more savings.</p></div></header>
+      <div class="seg-row" id="aModes" role="group" aria-label="Shopping style">
+        <button type="button" class="pillbtn" data-amode="any" aria-pressed="true">🧭 Lowest total</button>
+        <button type="button" class="pillbtn" data-amode="two" aria-pressed="false">✌️ Up to 2 stores</button>
+        <button type="button" class="pillbtn" data-amode="one" aria-pressed="false">☝️ One store only</button>
+      </div>
+      <div class="toolbar"><button type="button" class="btn line" id="aSample">🧺 Load a sample week</button><button type="button" class="btn line" id="aClear">Clear cart</button></div>
+    </div>
+
+    <div class="agg-step glass">
+      <header><span class="sn">4</span><div><h3>Your aggregated basket</h3><p>Every item, bought where it's cheapest among your stores.</p></div></header>
+      <div class="agg-results">
+        <div>
+          <div class="trip" id="aTrip" style="margin-top:0"></div>
+        </div>
+        <div>
+          <div class="kpis">
+            <div class="kpi"><span class="l">Items in cart</span><span class="v" id="kItems">0</span></div>
+            <div class="kpi"><span class="l">Stores to visit</span><span class="v" id="kStores">0</span></div>
+            <div class="kpi"><span class="l">Average shelf price</span><span class="v" id="kAvg">$0.00</span></div>
+            <div class="kpi"><span class="l">Priciest-store cost</span><span class="v" id="kMax">$0.00</span></div>
+          </div>
+          <div class="grand"><span class="l">Your aggregated total</span><span class="v" id="kTotal">$0.00</span><span class="s" id="kSaveLine">Add foods to see your savings.</span></div>
+          <div class="chart-card" style="margin-top:12px">
+            <h3>Same cart at one store</h3>
+            <p class="cap">What this cart would cost if you only shopped there</p>
+            <div class="bars" id="aStoreBars"></div>
+          </div>
+          <div class="chart-card" style="margin-top:12px">
+            <h3>Where your money goes</h3>
+            <p class="cap">Optimized spend by aisle</p>
+            <div class="catbars" id="aCatBars"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>Meals from your cart</h2>
+    <p class="intro">The planner checks which simple meals your cart already covers. Add or remove foods above and watch this change.</p>
+    <div class="meals" id="meals"></div>
+  </div>
+
+  <div class="block">
+    <h2>Under the hood: follow one item</h2>
+    <p class="intro">Pick an item to see how the pipeline collects it, recognizes it at each store, and compares it fairly.</p>
+    <div class="item-chips" id="itemChips" role="group" aria-label="Choose an item"></div>
+    <div class="stage">
+      <div class="stage-head"><span class="sn">1</span><div><h3>Collect: raw store listings</h3><p>What each store's site actually says. Names, brands and package sizes all differ.</p></div></div>
+      <div class="table-wrap"><table><thead><tr><th>Store</th><th>Listing as written</th><th class="mono">Shelf price</th><th>Checked</th></tr></thead><tbody id="tRaw"></tbody></table></div>
+    </div>
+    <div class="stage">
+      <div class="stage-head"><span class="sn">2</span><div><h3>Match: is this the same product?</h3><p>The matcher looks for key words, pulls out the brand and reads the package size.</p></div></div>
+      <div class="table-wrap"><table><thead><tr><th>Store</th><th>Key words found</th><th>Brand</th><th class="mono">Size read</th><th>Result</th></tr></thead><tbody id="tMatch"></tbody></table></div>
+      <p class="stage-note" id="matchNote"></p>
+    </div>
+    <div class="stage">
+      <div class="stage-head"><span class="sn">3</span><div><h3>Normalize: compare price per unit</h3><p>Shelf prices can mislead when package sizes differ. Unit price shows the true value.</p></div></div>
+      <div class="ubars" id="uBars"></div>
+      <p class="stage-note" id="unitNote"></p>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>The tricky parts</h2>
+    <div class="grid g2">
+      <div class="card"><svg class="icon"><use href="#i-tag"/></svg><h3>Sales and loyalty prices</h3><p>Some prices need a store card or only last a week. We record the regular price, the sale price and the end date, so a plan doesn't rely on an expired deal.</p></div>
+      <div class="card"><svg class="icon"><use href="#i-clock"/></svg><h3>Keeping prices fresh</h3><p>Prices are re-checked on a schedule, and each one shows when it was last checked. Older prices get flagged.</p></div>
+      <div class="card"><svg class="icon"><use href="#i-scale"/></svg><h3>Near-matches</h3><p>A 12 oz bag and a 16 oz bag are the same product in different sizes. When the matcher isn't confident, the item goes to a review list instead of being guessed.</p></div>
+      <div class="card"><svg class="icon"><use href="#i-pin"/></svg><h3>Extra trips cost something</h3><p>Saving $1 isn't worth a second drive. That's why the "Up to 2 stores" and "One store only" options exist.</p></div>
+    </div>
+  </div>
+
+  <nav class="pager"><button type="button" data-go="how"><small>← Previous</small><span>How it works</span></button><button type="button" class="next" data-go="roadmap"><small>Next →</small><span>Roadmap</span></button></nav>
+</section>
+
+<!-- ================= ROADMAP ================= -->
+<section class="page wrap" id="p-roadmap" data-page="roadmap" hidden>
+  <div class="page-head">
+    <span class="eyebrow">Roadmap</span>
+    <h1>Built in order, one phase at a time</h1>
+    <p class="lede">We get the core working first, then add features, then polish. That keeps the project realistic for a capstone timeline.</p>
+  </div>
+
+  <div class="road">
+    <div class="phase now">
+      <span class="k">PHASE 1</span><span class="status">IN PLANNING</span>
+      <h3>Working comparer + simple interface</h3>
+      <p>The minimum that proves the idea works.</p>
+      <ul><li>Prices from five or more local stores</li><li>Item matching and unit-price comparison</li><li>A search and meal-planning screen anyone can use</li></ul>
+    </div>
+    <div class="phase">
+      <span class="k">PHASE 2</span>
+      <h3>More features</h3>
+      <p>Once the core is reliable.</p>
+      <ul><li>More stores and neighborhoods</li><li>Smarter meal suggestions by diet and budget</li><li>Saved lists and favorite meals</li></ul>
+    </div>
+    <div class="phase">
+      <span class="k">PHASE 3</span>
+      <h3>Polish</h3>
+      <p>The details that make it feel finished.</p>
+      <ul><li>Faster loading and cleaner design</li><li>Mobile app experience</li><li>Feedback from real shoppers built in</li></ul>
+    </div>
+  </div>
+
+  <div class="block">
+    <h2>How we'll know it works</h2>
+    <div class="grid g3">
+      <div class="card"><svg class="icon"><use href="#i-tag"/></svg><h3>Real savings</h3><p>Optimized baskets cost less than shopping one store for the same list.</p></div>
+      <div class="card"><svg class="icon"><use href="#i-clock"/></svg><h3>Fresh prices</h3><p>Prices are recent enough that what you see is what you pay.</p></div>
+      <div class="card"><svg class="icon"><use href="#i-phone"/></svg><h3>Easy to use</h3><p>Testers can build a meal plan without help.</p></div>
+    </div>
+  </div>
+
+  <div class="callout">
+    <svg><use href="#i-spark"/></svg>
+    <div><h3>Challenges we expect</h3><p>Stores update prices often, and the same product can have different names at each store. Matching items correctly is the hardest technical part, so it's the first thing we're tackling.</p></div>
+  </div>
+
+  <nav class="pager"><button type="button" data-go="demo"><small>← Previous</small><span>Aggregator</span></button><button type="button" class="next" data-go="team"><small>Next →</small><span>Team</span></button></nav>
+</section>
+
+<!-- ================= TEAM ================= -->
+<section class="page wrap" id="p-team" data-page="team" hidden>
+  <div class="page-head">
+    <span class="eyebrow">Team</span>
+    <h1>Four people, four parts of the problem</h1>
+    <p class="lede">Each of us owns one area, from research to testing, so nothing falls through the cracks.</p>
+  </div>
+
+  <div class="grid g2">
+    <div class="card member">
+      <span class="avatar" style="background:var(--leaf)">CW</span>
+      <h3>Charlie Wermuth</h3><span class="role">Feasibility &amp; design</span>
+      <ul><li>Scopes what's realistic to build</li><li>Designs the interface and user flow</li></ul>
+    </div>
+    <div class="card member">
+      <span class="avatar" style="background:var(--tomato)">AK</span>
+      <h3>Alexander Kugler</h3><span class="role">Research</span>
+      <ul><li>Studies diet optimization and food insecurity</li><li>Keeps the project grounded in real data</li></ul>
+    </div>
+    <div class="card member">
+      <span class="avatar" style="background:#B8860B">RG</span>
+      <h3>Ryan Guevara</h3><span class="role">Cost &amp; testing</span>
+      <ul><li>Budgets the build</li><li>Tests whether it actually saves money</li></ul>
+    </div>
+    <div class="card member">
+      <span class="avatar" style="background:#3B7EA1">YC</span>
+      <h3>Yulia Cabrera Guzman</h3><span class="role">Presentation</span>
+      <ul><li>Shapes how the idea is presented</li><li>Makes it clear for reviewers and shoppers</li></ul>
+    </div>
+  </div>
+
+  <div class="quote">
+    <p>We can't fix food insecurity outright. But we can make it easier for someone to stretch a grocery budget further.</p>
+    <span>The goal behind this project</span>
+  </div>
+
+  <nav class="pager"><button type="button" data-go="roadmap"><small>← Previous</small><span>Roadmap</span></button><button type="button" class="next" data-go="home"><small>Back to →</small><span>Home</span></button></nav>
+</section>
+
+</main>
+
+<footer class="site">
+  <div class="wrap"><span>The Grocery Ledger · Capstone project, in progress</span><span>Store prices in demos are illustrative</span></div>
+</footer>
+
+<script>
+
+/* ====================================================================
+   THE GROCERY LEDGER v3 — glass layer, sample basket, inflation slider,
+   example slider, walkthrough, full aggregator.  All store prices are
+   illustrative (generated); inflation + statistics are sourced.
+   ==================================================================== */
+var $ = function (id) { return document.getElementById(id); };
+var money = function (v) { return '$' + (Math.round(v * 100) / 100).toFixed(2); };
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------------- Tooltip ---------------- */
+var tipEl = $('tip');
+function tip(e, html) {
+  if (!html) { tipEl.style.opacity = 0; return; }
+  tipEl.innerHTML = html; tipEl.style.opacity = 1;
+  var x = Math.min(e.clientX + 14, window.innerWidth - tipEl.offsetWidth - 8);
+  tipEl.style.left = x + 'px'; tipEl.style.top = (e.clientY - 38) + 'px';
+}
+document.addEventListener('pointermove', function (e) {
+  var t = e.target.closest && e.target.closest('[data-tip]');
+  tip(e, t ? t.getAttribute('data-tip') : null);
+});
+
+/* ---------------- Glass: transparent on arrival, frosts as you scroll ---------------- */
+(function () {
+  var foods = ['🍓','🥑','🍋','🥕','🍤','🍞','🥦','🍇','🧀','🍗','🐟','🍉','🌽','🍌','🥚','🍅','🫐','🥩','🍍','🧄','🦞','🍑','🥥','🌶️'];
+  var bg = $('foodBg'), html = '';
+  var blobs = [['#FFD43B', 8, 12, 46], ['#D9432F', 70, 6, 38], ['#1E7F47', 18, 62, 44], ['#5BA9E0', 78, 58, 36], ['#F59E0B', 46, 36, 30]];
+  blobs.forEach(function (b) { html += '<span class="blob" style="background:' + b[0] + ';left:' + b[1] + '%;top:' + b[2] + '%;width:' + b[3] + 'vmax;height:' + b[3] + 'vmax"></span>'; });
+  for (var i = 0; i < foods.length; i++) {
+    var x = (i * 37 + 7) % 96, y = (i * 53 + 11) % 92, s = 34 + (i * 17) % 46, r = ((i * 29) % 50) - 25, d = (i * 1.7) % 9;
+    html += '<span class="f" style="left:' + x + '%;top:' + y + '%;font-size:' + s + 'px;--r:' + r + 'deg;animation-delay:-' + d + 's">' + foods[i] + '</span>';
+  }
+  bg.innerHTML = html;
+  var root = document.documentElement, ticking = false;
+  function apply() {
+    var p = Math.min(1, window.scrollY / 520);
+    var eased = p * p * (3 - 2 * p);               // smoothstep
+    root.style.setProperty('--glass-a', (0.16 + eased * 0.64).toFixed(3));   // 0.16 → 0.80, never solid
+    root.style.setProperty('--glass-blur', (8 + eased * 12).toFixed(1) + 'px');
+    root.style.setProperty('--food-o', (1 - eased * 0.45).toFixed(3));        // food stays visible
+    ticking = false;
+  }
+  window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(apply); } }, { passive: true });
+  window.__glassApply = apply; apply();
+})();
+
+/* ====================================================================
+   CATALOG  [name, emoji, unit('lb'|'ea'), base price, size label]
+   ==================================================================== */
+var CATS = [
+  { id: 'meat', label: 'Meat & poultry', e: '🥩' },
+  { id: 'seafood', label: 'Seafood', e: '🐟' },
+  { id: 'carbs', label: 'Carbs & grains', e: '🍚' },
+  { id: 'fruit', label: 'Fruit', e: '🍓' },
+  { id: 'veg', label: 'Vegetables', e: '🥦' },
+  { id: 'dairy', label: 'Dairy & eggs', e: '🥚' },
+  { id: 'liquid', label: 'Liquids & drinks', e: '🥤' },
+  { id: 'pantry', label: 'Oils, sauces & pantry', e: '🫙' },
+  { id: 'spice', label: 'Seasonings & spices', e: '🧂' }
+];
+var RAW = {
+  meat: [
+    ['Chicken breast','🍗','lb',3.99],['Chicken thighs','🍗','lb',2.29],['Whole chicken','🐔','lb',1.89],['Chicken wings','🍗','lb',3.79],['Chicken drumsticks','🍗','lb',1.79],
+    ['Ground turkey','🦃','lb',4.49],['Turkey breast','🦃','lb',5.49],['Ground beef 80/20','🥩','lb',5.79],['Ground beef 93/7','🥩','lb',7.49],['Ribeye steak','🥩','lb',15.99],
+    ['Sirloin steak','🥩','lb',10.49],['NY strip steak','🥩','lb',13.99],['Chuck roast','🥩','lb',7.29],['Flank steak','🥩','lb',11.49],['Beef stew meat','🥩','lb',7.99],
+    ['Beef short ribs','🍖','lb',9.99],['Oxtail','🍖','lb',10.99],['Pork chops','🐖','lb',3.99],['Pork shoulder','🐖','lb',2.49],['Pork tenderloin','🐖','lb',4.29],
+    ['Baby back ribs','🍖','lb',5.49],['Bacon','🥓','ea',6.79,'1 lb pack'],['Smoked ham','🍖','lb',3.49],['Italian sausage','🌭','lb',4.99],['Chorizo','🌭','lb',5.49],
+    ['Hot dogs','🌭','ea',4.29,'8 ct'],['Lamb chops','🍖','lb',13.99],['Ground lamb','🍖','lb',9.49],['Goat meat','🍖','lb',8.99],['Duck breast','🦆','lb',12.99],
+    ['Deli turkey','🥪','lb',8.99],['Genoa salami','🥪','lb',9.99],['Extra-firm tofu','🥡','ea',2.49,'14 oz'],['Tempeh','🥡','ea',3.49,'8 oz']
+  ],
+  seafood: [
+    ['Atlantic salmon','🐟','lb',10.99],['Sockeye salmon','🐟','lb',14.99],['Smoked salmon','🐟','ea',7.99,'4 oz'],['Cod','🐟','lb',9.99],['Haddock','🐟','lb',10.49],
+    ['Tilapia','🐟','lb',5.49],['Catfish','🐟','lb',6.99],['Swai','🐟','lb',4.49],['Pollock','🐟','lb',5.99],['Flounder','🐟','lb',10.99],
+    ['Halibut','🐟','lb',22.99],['Mahi-mahi','🐟','lb',11.99],['Ahi tuna steak','🐟','lb',16.99],['Swordfish','🐟','lb',15.99],['Red snapper','🐠','lb',12.99],
+    ['Rainbow trout','🐟','lb',8.99],['Branzino','🐟','lb',11.99],['Chilean sea bass','🐟','lb',29.99],['Striped bass','🐟','lb',13.49],['Grouper','🐟','lb',19.99],
+    ['Monkfish','🐟','lb',12.49],['Bluefish','🐟','lb',7.99],['Porgy','🐠','lb',6.99],['Whiting','🐟','lb',4.99],['Perch','🐟','lb',9.49],
+    ['Mackerel','🐟','lb',6.49],['Fresh sardines','🐟','lb',5.99],['Herring','🐟','lb',6.49],['Carp','🐟','lb',4.99],['Anchovies (tin)','🐟','ea',3.29,'2 oz'],
+    ['Canned sardines','🥫','ea',1.99,'3.75 oz'],['Canned tuna','🥫','ea',1.29,'5 oz'],['Canned salmon','🥫','ea',4.49,'14.75 oz'],['Large shrimp','🍤','lb',9.99],['Jumbo shrimp','🍤','lb',13.99],
+    ['Sea scallops','🐚','lb',21.99],['Bay scallops','🐚','lb',14.99],['Lobster tail','🦞','ea',12.99,'5 oz tail'],['Whole lobster','🦞','lb',13.99],['Snow crab legs','🦀','lb',16.99],
+    ['King crab legs','🦀','lb',39.99],['Lump crab meat','🦀','ea',19.99,'8 oz'],['Imitation crab','🦀','ea',3.99,'8 oz'],['Mussels','🦪','lb',4.49],['Littleneck clams','🦪','lb',6.99],
+    ['Oysters','🦪','ea',14.99,'dozen'],['Calamari (squid)','🦑','lb',8.99],['Octopus','🐙','lb',17.99],['Crawfish','🦞','lb',7.99]
+  ],
+  carbs: [
+    ['White rice','🍚','lb',1.29],['Jasmine rice','🍚','lb',1.79],['Basmati rice','🍚','lb',2.19],['Brown rice','🍚','lb',1.59],['Yellow rice','🍚','lb',2.49],
+    ['Spaghetti','🍝','lb',1.49],['Penne','🍝','lb',1.49],['Elbow macaroni','🍝','lb',1.39],['Egg noodles','🍜','lb',2.79],['Rice noodles','🍜','lb',3.49],
+    ['Ramen noodles','🍜','ea',0.39,'3 oz pack'],['White bread','🍞','ea',1.99,'20 oz loaf'],['Whole wheat bread','🍞','ea',2.79,'20 oz loaf'],['Bagels','🥯','ea',3.49,'6 ct'],['Flour tortillas','🌮','ea',3.29,'10 ct'],
+    ['Corn tortillas','🌮','ea',2.49,'30 ct'],['Rolled oats','🥣','lb',1.89],['Quinoa','🌾','lb',4.49],['Couscous','🌾','lb',3.29],['All-purpose flour','🌾','lb',0.79],
+    ['Cornmeal','🌽','lb',1.39],['Grits','🌽','lb',1.69],['Barley','🌾','lb',1.99],['Russet potatoes','🥔','lb',0.99],['Red potatoes','🥔','lb',1.29],
+    ['Sweet potatoes','🍠','lb',1.29],['Plantains','🍌','lb',0.89],['Yuca','🥔','lb',1.49],['Dried black beans','🫘','lb',1.69],['Dried pinto beans','🫘','lb',1.59],
+    ['Lentils','🫘','lb',1.79],['Dried chickpeas','🫘','lb',1.99],['Breakfast cereal','🥣','ea',3.99,'12 oz box'],['Pancake mix','🥞','ea',2.99,'32 oz'],['Saltine crackers','🍘','ea',2.79,'16 oz']
+  ],
+  fruit: [
+    ['Bananas','🍌','lb',0.65],['Gala apples','🍎','lb',1.69],['Honeycrisp apples','🍎','lb',2.99],['Granny Smith apples','🍏','lb',1.89],['Navel oranges','🍊','lb',1.49],
+    ['Clementines','🍊','lb',1.79],['Lemons','🍋','lb',2.49],['Limes','🍋','lb',2.29],['Grapefruit','🍊','lb',1.59],['Red grapes','🍇','lb',2.99],
+    ['Green grapes','🍇','lb',2.99],['Strawberries','🍓','lb',3.49],['Blueberries','🫐','lb',4.99],['Raspberries','🍓','lb',7.99],['Blackberries','🫐','lb',6.99],
+    ['Cherries','🍒','lb',5.99],['Peaches','🍑','lb',2.29],['Nectarines','🍑','lb',2.29],['Plums','🍑','lb',2.49],['Pears','🍐','lb',1.99],
+    ['Pineapple','🍍','lb',0.99],['Mango','🥭','lb',1.99],['Papaya','🍈','lb',1.79],['Watermelon','🍉','lb',0.59],['Cantaloupe','🍈','lb',0.99],
+    ['Honeydew','🍈','lb',1.09],['Kiwi','🥝','lb',2.99],['Avocados','🥑','lb',2.79],['Pomegranate','🍎','lb',3.49],['Coconut','🥥','lb',1.99],
+    ['Dragon fruit','🐉','lb',5.99],['Guava','🍈','lb',3.99],['Passion fruit','🍈','lb',6.99]
+  ],
+  veg: [
+    ['Broccoli','🥦','lb',1.99],['Cauliflower','🥦','lb',2.29],['Spinach','🥬','lb',4.99],['Kale','🥬','lb',3.49],['Romaine lettuce','🥬','lb',2.49],
+    ['Green cabbage','🥬','lb',0.89],['Carrots','🥕','lb',1.09],['Celery','🥬','lb',1.49],['Yellow onions','🧅','lb',1.09],['Red onions','🧅','lb',1.49],
+    ['Garlic','🧄','lb',4.99],['Ginger root','🫚','lb',3.99],['Tomatoes','🍅','lb',1.99],['Roma tomatoes','🍅','lb',1.49],['Green bell peppers','🫑','lb',1.79],
+    ['Red bell peppers','🫑','lb',2.99],['Jalapeños','🌶️','lb',1.49],['Cucumbers','🥒','lb',1.39],['Zucchini','🥒','lb',1.69],['Eggplant','🍆','lb',1.79],
+    ['Mushrooms','🍄','lb',3.99],['Green beans','🫛','lb',2.29],['Sweet corn','🌽','lb',0.99],['Asparagus','🌱','lb',3.49],['Brussels sprouts','🥬','lb',2.99],
+    ['Scallions','🧅','lb',2.99],['Cilantro','🌿','lb',3.99],['Frozen mixed vegetables','🧊','lb',1.69],['Frozen peas','🫛','lb',1.79]
+  ],
+  dairy: [
+    ['Large eggs','🥚','ea',2.49,'dozen'],['Butter','🧈','lb',4.49],['Cheddar cheese','🧀','lb',4.99],['Mozzarella','🧀','lb',4.79],['Parmesan','🧀','lb',10.99],
+    ['Queso fresco','🧀','lb',5.99],['Cream cheese','🧀','ea',2.49,'8 oz'],['Greek yogurt','🥛','ea',5.49,'32 oz'],['Sour cream','🥛','ea',2.29,'16 oz'],['Cottage cheese','🥛','ea',3.49,'16 oz'],
+    ['Heavy cream','🥛','ea',3.99,'16 oz']
+  ],
+  liquid: [
+    ['Spring water 24-pack','💧','ea',4.99,'24 × 16.9 oz'],['Gallon of water','💧','ea',1.29,'1 gal'],['Sparkling water 12-pack','🫧','ea',4.99,'12 × 12 oz'],['Whole milk','🥛','ea',4.09,'1 gal'],['2% milk','🥛','ea',3.99,'1 gal'],
+    ['Lactose-free milk','🥛','ea',4.49,'half gal'],['Oat milk','🥛','ea',4.49,'half gal'],['Almond milk','🥛','ea',3.49,'half gal'],['Orange juice','🧃','ea',4.29,'52 oz'],['Apple juice','🧃','ea',2.99,'64 oz'],
+    ['Cranberry juice','🧃','ea',3.79,'64 oz'],['Coconut water','🥥','ea',2.99,'33.8 oz'],['Ground coffee','☕','lb',9.25],['Tea bags','🍵','ea',3.49,'100 ct'],['Soda 12-pack','🥤','ea',7.49,'12 × 12 oz'],
+    ['Sports drink','🥤','ea',1.49,'28 oz'],['Chicken broth','🍲','ea',2.49,'32 oz']
+  ],
+  pantry: [
+    ['Extra virgin olive oil','🫒','ea',9.99,'25 oz'],['Vegetable oil','🫙','ea',4.49,'48 oz'],['Canola oil','🫙','ea',4.29,'48 oz'],['Soy sauce','🍶','ea',2.99,'15 oz'],['Hot sauce','🌶️','ea',2.49,'12 oz'],
+    ['Ketchup','🍅','ea',3.49,'32 oz'],['Mayonnaise','🥚','ea',4.99,'30 oz'],['Yellow mustard','🌭','ea',1.99,'14 oz'],['BBQ sauce','🍖','ea',2.79,'18 oz'],['Tomato sauce','🥫','ea',1.29,'15 oz'],
+    ['Pasta sauce','🥫','ea',2.99,'24 oz'],['Salsa','🌶️','ea',3.49,'16 oz'],['Sofrito','🌿','ea',2.49,'12 oz'],['Honey','🍯','ea',6.99,'12 oz'],['Maple syrup','🍁','ea',8.99,'12 oz'],
+    ['Granulated sugar','🍬','lb',0.99],['Brown sugar','🍬','lb',1.39],['Peanut butter','🥜','ea',3.49,'16 oz'],['Grape jelly','🍇','ea',2.49,'18 oz'],['Canned black beans','🥫','ea',1.09,'15.5 oz'],
+    ['Canned diced tomatoes','🥫','ea',1.19,'14.5 oz']
+  ],
+  spice: [
+    ['Salt','🧂','ea',1.29,'26 oz'],['Black pepper','🧂','ea',3.99,'3 oz'],['Garlic powder','🧄','ea',2.99,'3 oz'],['Onion powder','🧅','ea',2.99,'2.6 oz'],['Paprika','🌶️','ea',2.79,'2.1 oz'],
+    ['Smoked paprika','🌶️','ea',3.49,'1.7 oz'],['Cumin','🫙','ea',3.29,'1.5 oz'],['Chili powder','🌶️','ea',2.79,'2.5 oz'],['Cayenne pepper','🌶️','ea',2.99,'1.6 oz'],['Red pepper flakes','🌶️','ea',2.99,'1.5 oz'],
+    ['Oregano','🌿','ea',2.49,'0.75 oz'],['Basil','🌿','ea',2.49,'0.6 oz'],['Thyme','🌿','ea',2.99,'0.8 oz'],['Rosemary','🌿','ea',2.99,'1 oz'],['Italian seasoning','🌿','ea',2.79,'0.9 oz'],
+    ['Bay leaves','🍃','ea',3.29,'0.2 oz'],['Cinnamon','🫙','ea',2.99,'2.4 oz'],['Nutmeg','🫙','ea',4.49,'1.1 oz'],['Ground ginger','🫚','ea',3.49,'0.8 oz'],['Turmeric','🫙','ea',3.29,'1 oz'],
+    ['Curry powder','🍛','ea',3.49,'1.7 oz'],['Adobo all-purpose','🧂','ea',2.99,'8 oz'],['Sazón','🧂','ea',2.49,'8 packets'],['Old Bay','🦀','ea',4.49,'6 oz'],['Cajun seasoning','🌶️','ea',3.29,'2.5 oz'],
+    ['Lemon pepper','🍋','ea',2.99,'2.5 oz'],['Taco seasoning','🌮','ea',1.19,'1 oz packet'],['Everything bagel seasoning','🥯','ea',2.99,'2.3 oz'],['Jerk seasoning','🌶️','ea',3.99,'2 oz'],['Sesame seeds','🫙','ea',3.49,'2 oz'],
+    ['Vanilla extract','🫙','ea',6.99,'2 oz'],['Chicken bouillon','🍲','ea',2.79,'7.9 oz']
+  ]
+};
+
+var STORES = [
+  { id: 'ss', name: 'Stop & Shop', color: '#D9432F', bias: 1.09 },
+  { id: 'sr', name: 'ShopRite',    color: '#3B7EA1', bias: 1.00 },
+  { id: 'al', name: 'Aldi',        color: '#1E7F47', bias: 0.88 },
+  { id: 'pr', name: 'Price Rite',  color: '#B8860B', bias: 0.93 },
+  { id: 'wm', name: 'Walmart',     color: '#7A5CC0', bias: 0.95 }
+];
+var storeById = {}; STORES.forEach(function (s) { storeById[s.id] = s; });
+function sdot(s) { return '<span class="sdot" style="background:' + s.color + '"></span>'; }
+
+function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; }
+function slug(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+function shelf(v) { if (v < 1) return Math.max(0.19, Math.round(v * 100 - 1) / 100); return Math.round(v * 10) / 10 - 0.01; }
+
+var FOODS = [], FOOD = {};
+CATS.forEach(function (c) {
+  RAW[c.id].forEach(function (r) {
+    var id = slug(r[0]), f = { id: id, name: r[0], e: r[1], unit: r[2], base: r[3], size: r[4] || (r[2] === 'lb' ? 'per lb' : 'each'), cat: c.id, P: {} };
+    var specialty = r[3] >= 14 || /octopus|goat|duck|oxtail|crawfish|monkfish|porgy|bluefish|carp|herring|grouper|halibut|king crab|passion|guava|dragon|chilean/i.test(r[0]);
+    STORES.forEach(function (s) {
+      var carried = s.id === 'sr' || !(specialty && (s.id === 'al' || s.id === 'pr' ? hash(id + s.id + 'c') < 0.7 : hash(id + s.id + 'c') < 0.25)) && hash(id + s.id + 'x') > 0.04;
+      if (!carried) return;
+      var v = r[3] * s.bias * (0.86 + 0.28 * hash(id + s.id)), sale = hash(id + s.id + 's') < 0.08;
+      if (sale) v *= 0.8;
+      f.P[s.id] = { p: shelf(v), sale: sale };
+    });
+    FOODS.push(f); FOOD[id] = f;
+  });
+});
+function priceAt(f, sid) { return f.P[sid] ? f.P[sid].p : null; }
+function carriers(f, sids) { return (sids || STORES.map(function (s) { return s.id; })).filter(function (sid) { return f.P[sid]; }); }
+function cheapest(f, sids) { var best = null; carriers(f, sids).forEach(function (sid) { if (!best || f.P[sid].p < f.P[best].p) best = sid; }); return best; }
+function avgPrice(f) { var c = carriers(f); return c.reduce(function (a, sid) { return a + f.P[sid].p; }, 0) / c.length; }
+function maxPrice(f) { return Math.max.apply(null, carriers(f).map(function (sid) { return f.P[sid].p; })); }
+function unitTxt(f) { return f.unit === 'lb' ? '/lb' : ' ea'; }
+function qtyTxt(f, q) { return f.unit === 'lb' ? (+q).toFixed(1) + ' lb' : q + ' × ' + f.size; }
+
+/* ====================================================================
+   HOME · SAMPLE BASKET (proteins / carbs / fruit, sold by the pound)
+   ==================================================================== */
+(function () {
+  var GROUPS = {
+    protein: { cats: ['meat', 'seafood'], label: 'Protein', color: '#D9432F' },
+    carbs:   { cats: ['carbs'],           label: 'Carbs',   color: '#B8860B' },
+    fruit:   { cats: ['fruit'],           label: 'Fruit',   color: '#1E7F47' }
+  };
+  var st = { group: 'protein', lines: [] };
+  function listFor(g) { return FOODS.filter(function (f) { return GROUPS[g].cats.indexOf(f.cat) >= 0 && f.unit === 'lb'; }); }
+  Object.keys(GROUPS).forEach(function (g) { $('cnt-' + g).textContent = listFor(g).length + ' foods'; });
+
+  function fillItems() {
+    var list = listFor(st.group), html = '';
+    GROUPS[st.group].cats.forEach(function (cid) {
+      var c = CATS.filter(function (x) { return x.id === cid; })[0];
+      html += '<optgroup label="' + esc(c.e + ' ' + c.label) + '">' + list.filter(function (f) { return f.cat === cid; }).map(function (f) {
+        return '<option value="' + f.id + '">' + f.e + ' ' + esc(f.name) + '</option>';
+      }).join('') + '</optgroup>';
+    });
+    $('sbItem').innerHTML = html; fillStores();
+  }
+  function fillStores() {
+    var f = FOOD[$('sbItem').value], best = cheapest(f);
+    var html = '<option value="best">✨ Cheapest store (' + storeById[best].name + ' · ' + money(f.P[best].p) + '/lb)</option>';
+    STORES.forEach(function (s) {
+      html += f.P[s.id] ? '<option value="' + s.id + '">' + esc(s.name) + ' · ' + money(f.P[s.id].p) + '/lb' + (f.P[s.id].sale ? ' · SALE' : '') + '</option>'
+                        : '<option value="' + s.id + '" disabled>' + esc(s.name) + ' · not carried</option>';
+    });
+    $('sbStore').innerHTML = html; preview();
+  }
+  function preview() {
+    var f = FOOD[$('sbItem').value], best = cheapest(f), mx = maxPrice(f), lb = +$('sbLb').value;
+    $('pvE').textContent = f.e; $('pvName').textContent = f.name + ' · ' + lb.toFixed(1) + ' lb at each store';
+    $('pvBars').innerHTML = STORES.map(function (s) {
+      var p = priceAt(f, s.id);
+      if (p == null) return '<div class="pbar na"><span>' + sdot(s) + esc(s.name) + '</span><div class="tr"></div><span class="v">not carried</span></div>';
+      return '<div class="pbar' + (s.id === best ? ' win' : '') + '" data-tip="' + esc(s.name) + ': ' + money(p) + '/lb × ' + lb + ' lb"><span>' + sdot(s) + esc(s.name) + '</span><div class="tr"><div class="fi" style="width:' + (p / mx * 100).toFixed(1) + '%"></div></div><span class="v">' + money(p * lb) + (s.id === best ? ' ✓' : '') + '</span></div>';
+    }).join('');
+  }
+  function setLb(v) { v = Math.max(0.5, Math.min(15, Math.round(v * 2) / 2)); $('sbLb').value = v; $('sbLbOut').textContent = v.toFixed(1) + ' lb'; preview(); }
+
+  function render() {
+    var lines = st.lines, total = 0, avg = 0, mx = 0, byG = { protein: 0, carbs: 0, fruit: 0 };
+    $('sbLines').innerHTML = lines.length ? lines.map(function (l, i) {
+      var f = FOOD[l.id], sid = l.store === 'best' ? cheapest(f) : l.store, p = f.P[sid].p, c = p * l.lb, a = avgPrice(f) * l.lb;
+      total += c; avg += a; mx += maxPrice(f) * l.lb; byG[l.g] += c;
+      var sv = a - c;
+      return '<div class="sb-line"><span class="e">' + f.e + '</span><span class="n">' + esc(f.name) + '</span><span class="c">' + money(c) + '</span><button type="button" class="x" data-sbx="' + i + '" aria-label="Remove ' + esc(f.name) + '">×</button>' +
+        '<span class="d">' + sdot(storeById[sid]) + esc(storeById[sid].name) + (l.store === 'best' ? ' ✨' : '') + ' · ' + l.lb.toFixed(1) + ' lb × ' + money(p) + '</span><span class="s" style="color:' + (sv >= 0 ? 'var(--leaf)' : 'var(--tomato)') + '">' + (sv >= 0 ? 'saves ' + money(sv) : 'costs ' + money(-sv) + ' more') + '</span></div>';
+    }).join('') : '<p class="empty" style="padding:14px 0">Your basket is empty. Add a protein, a carb and a fruit to start.</p>';
+    $('sbCount').textContent = lines.length + (lines.length === 1 ? ' item' : ' items');
+    $('sbTotal').textContent = money(total); $('sbAvg').textContent = money(avg); $('sbMax').textContent = money(mx);
+    $('sbSaved').textContent = money(Math.max(0, avg - total));
+    var tot = total || 1;
+    $('sbMix').innerHTML = Object.keys(GROUPS).map(function (g) { return '<span style="flex-grow:' + (byG[g] / tot) + ';background:' + GROUPS[g].color + '" data-tip="' + GROUPS[g].label + ': ' + money(byG[g]) + '"></span>'; }).join('');
+    $('sbMixKey').innerHTML = Object.keys(GROUPS).map(function (g) { return '<span><i style="background:' + GROUPS[g].color + '"></i>' + GROUPS[g].label + ' ' + money(byG[g]) + '</span>'; }).join('');
+  }
+
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('[data-sbcat]');
+    if (c) { st.group = c.dataset.sbcat; document.querySelectorAll('[data-sbcat]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === c)); }); fillItems(); return; }
+    var lb = e.target.closest('[data-lb]'); if (lb) { setLb(+$('sbLb').value + +lb.dataset.lb); return; }
+    var x = e.target.closest('[data-sbx]'); if (x) { st.lines.splice(+x.dataset.sbx, 1); render(); return; }
+    if (e.target.closest('#sbAdd')) {
+      var id = $('sbItem').value, store = $('sbStore').value, l = +$('sbLb').value;
+      var ex = st.lines.filter(function (q) { return q.id === id && q.store === store; })[0];
+      if (ex) ex.lb += l; else st.lines.push({ id: id, store: store, lb: l, g: st.group });
+      render(); return;
+    }
+    if (e.target.closest('#sbCheap')) { st.lines.forEach(function (q) { q.store = 'best'; }); render(); return; }
+    if (e.target.closest('#sbClear')) { st.lines = []; render(); return; }
+  });
+  $('sbItem').addEventListener('change', fillStores);
+  $('sbLb').addEventListener('input', function () { setLb(+this.value); });
+
+  st.lines = [
+    { id: 'chicken-thighs', store: 'ss', lb: 3, g: 'protein' },
+    { id: 'atlantic-salmon', store: 'best', lb: 1.5, g: 'protein' },
+    { id: 'jasmine-rice', store: 'best', lb: 2, g: 'carbs' },
+    { id: 'sweet-potatoes', store: 'sr', lb: 2, g: 'carbs' },
+    { id: 'strawberries', store: 'best', lb: 1, g: 'fruit' },
+    { id: 'bananas', store: 'best', lb: 2.5, g: 'fruit' }
+  ];
+  fillItems(); setLb(2); render();
+})();
+
+/* ====================================================================
+   HOME · FOOD INFLATION 2015 → 2026  (BLS average prices via FRED,
+   each year = mean of Jan + Jul readings; 'est' years flagged)
+   ==================================================================== */
+(function () {
+  var YRS = [2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026];
+  var S = [
+    { id: 'beef', name: 'Ground beef', e: '🥩', unit: 'per lb', v: [4.218,3.834,3.654,3.693,3.801,4.075,4.177,4.724,4.947,5.264,5.900,6.819] },
+    { id: 'chicken', name: 'Chicken breast', e: '🍗', unit: 'per lb', v: [3.408,3.231,3.204,3.095,3.019,3.140,3.380,4.167,4.228,4.016,4.087,4.159] },
+    { id: 'eggs', name: 'Eggs', e: '🥚', unit: 'per dozen', v: [2.342,1.937,1.466,1.747,1.399,1.431,1.554,2.433,3.459,2.801,4.276,2.383] },
+    { id: 'milk', name: 'Whole milk', e: '🥛', unit: 'per gallon', v: [3.594,3.188,3.269,2.900,2.972,3.254,3.548,3.972,4.088,3.971,4.094,4.207] },
+    { id: 'bread', name: 'White bread', e: '🍞', unit: 'per lb', v: [1.463,1.387,1.339,1.287,1.278,1.418,1.519,1.635,1.934,2.004,1.888,1.832] },
+    { id: 'coffee', name: 'Ground coffee', e: '☕', unit: 'per lb', v: [4.764,4.463,4.402,4.291,4.23,4.355,4.577,5.624,6.250,6.216,7.717,9.342], est: [2019] },
+    { id: 'bacon', name: 'Bacon', e: '🥓', unit: 'per lb', v: [5.387,5.555,5.500,5.536,5.610,5.641,6.344,7.319,6.522,6.749,7.081,6.781] },
+    { id: 'bananas', name: 'Bananas', e: '🍌', unit: 'per lb', v: [0.582,0.574,0.569,0.572,0.573,0.575,0.596,0.635,0.635,0.615,0.639,0.652] },
+    { id: 'tomatoes', name: 'Tomatoes', e: '🍅', unit: 'per lb', v: [1.933,2.082,2.000,2.112,2.013,2.099,1.878,1.867,2.003,2.046,1.922,1.897] },
+    { id: 'water', name: 'Tap water bill', e: '💧', unit: 'per household / yr', v: [336,355.5,375,394.5,414,433.5,453,472.5,492,511.5,531,null], est: [2016,2017,2018,2019,2020,2021,2022,2023,2024], dec: 0 }
+  ];
+  var st = { id: 'beef', year: 2026, timer: null };
+  function ser() { return S.filter(function (s) { return s.id === st.id; })[0]; }
+  function val(s, y) { var i = y - 2015, v = s.v[i]; if (v == null) { for (var k = i; k >= 0; k--) if (s.v[k] != null) return { v: s.v[k], y: 2015 + k }; } return { v: v, y: y }; }
+  function fmt(s, v) { return s.dec === 0 ? '$' + Math.round(v) : '$' + v.toFixed(2); }
+
+  $('inflChips').innerHTML = S.map(function (s) { return '<button type="button" class="pillbtn" data-infl="' + s.id + '" aria-pressed="' + (s.id === st.id) + '">' + s.e + ' ' + esc(s.name) + '</button>'; }).join('');
+
+  function chart() {
+    var s = ser(), W = 640, H = 240, L = 46, R = 16, T = 16, B = 30;
+    var vals = s.v.filter(function (v) { return v != null; });
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pad = (hi - lo) * 0.15 || 1;
+    lo = Math.max(0, lo - pad); hi = hi + pad;
+    var x = function (y) { return L + (y - 2015) / 11 * (W - L - R); };
+    var yy = function (v) { return T + (1 - (v - lo) / (hi - lo)) * (H - T - B); };
+    var g = '';
+    for (var k = 0; k <= 3; k++) { var tv = lo + (hi - lo) * k / 3, ty = yy(tv); g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ty + '" y2="' + ty + '" stroke="var(--rule)" stroke-width="1"/><text x="' + (L - 8) + '" y="' + (ty + 4) + '" text-anchor="end">' + fmt(s, tv) + '</text>'; }
+    YRS.forEach(function (y) { if ((y - 2015) % 3 === 0 || y === 2026) g += '<text x="' + x(y) + '" y="' + (H - 8) + '" text-anchor="middle">' + y + '</text>'; });
+    var ghost = '', path = '', area = '', pts = '';
+    YRS.forEach(function (y, i) { if (s.v[i] == null) return; ghost += (ghost ? 'L' : 'M') + x(y) + ' ' + yy(s.v[i]); });
+    var drawn = YRS.filter(function (y, i) { return y <= st.year && s.v[i] != null; });
+    drawn.forEach(function (y, i) { path += (i ? 'L' : 'M') + x(y) + ' ' + yy(s.v[y - 2015]); });
+    if (drawn.length > 1) area = path + 'L' + x(drawn[drawn.length - 1]) + ' ' + (H - B) + 'L' + x(2015) + ' ' + (H - B) + 'Z';
+    drawn.forEach(function (y) {
+      var v = s.v[y - 2015], isEst = s.est && s.est.indexOf(y) >= 0, on = y === drawn[drawn.length - 1];
+      pts += '<circle cx="' + x(y) + '" cy="' + yy(v) + '" r="' + (on ? 7 : 4.5) + '" fill="' + (isEst ? 'var(--surface)' : 'var(--leaf)') + '" stroke="' + (isEst ? 'var(--leaf)' : 'var(--surface)') + '" stroke-width="2"/>' +
+        '<circle cx="' + x(y) + '" cy="' + yy(v) + '" r="14" fill="transparent" data-tip="' + y + ': ' + fmt(s, v) + ' ' + s.unit + (isEst ? ' (estimate)' : '') + '"/>';
+    });
+    var last = drawn[drawn.length - 1], lv = s.v[last - 2015];
+    var label = last ? '<g transform="translate(' + Math.min(x(last), W - 70) + ' ' + Math.max(yy(lv) - 18, 12) + ')"><rect x="-34" y="-14" width="68" height="20" rx="4" fill="var(--tag)"/><text x="0" y="1" text-anchor="middle" style="fill:var(--tag-ink);font-weight:700">' + fmt(s, lv) + '</text></g>' : '';
+    $('inChart').innerHTML = '<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--leaf)" stop-opacity=".28"/><stop offset="1" stop-color="var(--leaf)" stop-opacity="0"/></linearGradient></defs>' + g +
+      '<path d="' + ghost + '" fill="none" stroke="var(--soft)" stroke-opacity=".35" stroke-width="2" stroke-dasharray="3 5"/>' +
+      (area ? '<path d="' + area + '" fill="url(#ga)"/>' : '') + '<path d="' + path + '" fill="none" stroke="var(--leaf)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' + pts + label;
+    $('inChart').setAttribute('aria-label', s.name + ' price, 2015 to ' + st.year);
+  }
+
+  function readout() {
+    var s = ser(), cur = val(s, st.year), base = s.v[0], d = (cur.v / base - 1) * 100;
+    $('inE').textContent = s.e; $('inName').textContent = s.name + (cur.y !== st.year ? ' (latest: ' + cur.y + ')' : '');
+    $('inPrice').textContent = fmt(s, cur.v); $('inUnit').textContent = s.unit;
+    var el = $('inDelta'); el.textContent = (d >= 0 ? '▲ +' : '▼ ') + d.toFixed(1) + '% since 2015'; el.className = 'delta ' + (d >= 0 ? 'up' : 'down');
+    $('inYear').textContent = st.year; $('inYear2').textContent = st.year;
+  }
+
+  function race() {
+    var rows = S.map(function (s) { var c = val(s, st.year); return { s: s, d: (c.v / s.v[0] - 1) * 100, y: c.y }; }).sort(function (a, b) { return b.d - a.d; });
+    var maxAbs = 120, zero = 30;  // axis: -36% … +120% ; zero line at 30% of track width
+    $('inRace').innerHTML = rows.map(function (r) {
+      var w = Math.min(Math.abs(r.d), maxAbs) / maxAbs * (100 - zero), left = r.d >= 0 ? zero : zero - Math.min(w * 1, zero);
+      var wid = r.d >= 0 ? w : Math.min(w, zero);
+      return '<div class="race-row" data-infl="' + r.s.id + '" data-on="' + (r.s.id === st.id ? 1 : 0) + '" style="cursor:pointer" data-tip="' + esc(r.s.name) + ' ' + r.y + ': ' + (r.d >= 0 ? '+' : '') + r.d.toFixed(1) + '% vs 2015"><span class="e">' + r.s.e + '</span><span>' + esc(r.s.name) + '</span><div class="t"><div class="b" style="left:' + left + '%;width:' + wid + '%;background:' + (r.d >= 0 ? 'var(--up)' : 'var(--down)') + ';border-radius:' + (r.d >= 0 ? '0 4px 4px 0' : '4px 0 0 4px') + '"></div></div><span class="v">' + (r.d >= 0 ? '+' : '') + r.d.toFixed(0) + '%</span></div>';
+    }).join('');
+  }
+
+  $('inTable').innerHTML = '<thead><tr><th>Food</th>' + YRS.map(function (y) { return '<th class="mono">' + y + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    S.map(function (s) { return '<tr><td>' + s.e + ' ' + esc(s.name) + '</td>' + s.v.map(function (v, i) { return '<td class="mono">' + (v == null ? '—' : fmt(s, v) + (s.est && s.est.indexOf(2015 + i) >= 0 ? '*' : '')) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody>';
+  $('inTable').style.minWidth = '900px';
+
+  function all() { chart(); readout(); race(); }
+  $('inSlider').addEventListener('input', function () { st.year = +this.value; stop(); all(); });
+  function stop() { if (st.timer) { clearInterval(st.timer); st.timer = null; $('inPlay').textContent = '▶'; } }
+  $('inPlay').addEventListener('click', function () {
+    if (st.timer) { stop(); return; }
+    if (st.year >= 2026) st.year = 2015;
+    $('inPlay').textContent = '❚❚'; all(); $('inSlider').value = st.year;
+    st.timer = setInterval(function () { if (st.year >= 2026) { stop(); return; } st.year++; $('inSlider').value = st.year; all(); }, reduceMotion ? 250 : 650);
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-infl]'); if (!b) return;
+    st.id = b.dataset.infl;
+    document.querySelectorAll('#inflChips [data-infl]').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.infl === st.id)); });
+    all();
+  });
+  all();
+})();
+
+/* ====================================================================
+   PROBLEM · CONNECTICUT + WORLDWIDE EXAMPLE SLIDER
+   ==================================================================== */
+(function () {
+  var EX = [
+    { g: 'ct', where: 'Connecticut · Hartford', name: 'Hartford', pct: 24.6, e: '🏛️', measure: 'Food insecurity rate, 2025', text: 'The state capital had the highest rate Connecticut Foodshare reported: about one in four residents.' },
+    { g: 'ct', where: 'Connecticut · Bridgeport', name: 'Bridgeport', pct: 22.5, e: '⚓', measure: 'Food insecurity rate, 2025', text: 'Our home base. More than one in five Bridgeport residents can\'t count on enough food, well above the 14.3% statewide rate. This is who the Ledger is built for first.' },
+    { g: 'ct', where: 'Connecticut · New Haven', name: 'New Haven', pct: 22.3, e: '🎓', measure: 'Food insecurity rate, 2025', text: 'Home to a world-famous university, and also a city where more than one in five residents are food insecure.' },
+    { g: 'world', where: 'Worldwide · Gaza Strip', name: 'Gaza Strip', pct: 100, e: '🌍', measure: 'Acute food insecurity (IPC 3+), 2025', text: 'The entire population faced crisis-level hunger or worse for the third year running, and famine was confirmed in parts of it in 2025.' },
+    { g: 'world', where: 'Worldwide · South Sudan', name: 'South Sudan', pct: 57, e: '🌍', measure: 'Acute food insecurity (IPC 3+), 2025', text: 'More than half the analysed population faced high levels of acute hunger, the highest share of any country after Gaza.' },
+    { g: 'world', where: 'Worldwide · Haiti', name: 'Haiti', pct: 51, e: '🌍', measure: 'Acute food insecurity (IPC 3+), 2025', text: 'Gang violence and displacement left about half the analysed population in crisis-level food insecurity.' }
+  ];
+  var st = { f: 'all', i: 0 };
+  function list() { return EX.filter(function (x) { return st.f === 'all' || x.g === st.f; }); }
+  function ring(p, color) {
+    var r = 74, c = 2 * Math.PI * r, off = c * (1 - p / 100);
+    return '<svg class="ring" viewBox="0 0 180 180" aria-hidden="true"><circle cx="90" cy="90" r="' + r + '" fill="none" stroke="var(--rule)" stroke-width="14"/>' +
+      '<circle class="arc" cx="90" cy="90" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + c.toFixed(1) + '" data-off="' + off.toFixed(1) + '" transform="rotate(-90 90 90)" style="transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)"/>' +
+      '<text class="v" x="90" y="96" text-anchor="middle">' + p + '%</text><text class="s" x="90" y="118" text-anchor="middle">' + (p >= 50 ? 'of the population' : 'of residents') + '</text></svg>';
+  }
+  function build() {
+    var L = list();
+    $('exTrack').innerHTML = L.map(function (x) {
+      return '<div class="ex-slide" aria-roledescription="slide">' + ring(x.pct, x.g === 'ct' ? 'var(--tomato)' : '#B8860B') +
+        '<div><span class="where">' + (x.g === 'ct' ? '📍 ' : '🌍 ') + esc(x.where) + '</span><h3>' + esc(x.name) + '</h3><p>' + esc(x.text) + '</p><span class="measure">' + esc(x.measure) + '</span>' +
+        (x.g === 'ct' ? '<p style="font-size:.85rem;margin-top:10px">That\'s <b>' + (x.pct / 14.3).toFixed(1) + '×</b> the statewide rate of 14.3%.</p>' : '') + '</div></div>';
+    }).join('');
+    $('exRange').max = L.length - 1;
+    $('exDots').innerHTML = L.map(function (x, i) { return '<button type="button" data-exi="' + i + '" aria-label="' + esc(x.name) + '"></button>'; }).join('');
+    st.i = Math.min(st.i, L.length - 1); go(st.i);
+  }
+  function go(i) {
+    var L = list(); st.i = Math.max(0, Math.min(L.length - 1, i));
+    $('exTrack').style.transform = 'translateX(' + (-100 * st.i) + '%)';
+    $('exRange').value = st.i; $('exPrev').disabled = st.i === 0; $('exNext').disabled = st.i === L.length - 1;
+    document.querySelectorAll('#exDots button').forEach(function (b, k) { b.setAttribute('aria-current', String(k === st.i)); });
+    var slides = document.querySelectorAll('#exTrack .ex-slide');
+    slides.forEach(function (s, k) { var a = s.querySelector('.arc'); a.style.strokeDashoffset = k === st.i ? a.dataset.off : a.getAttribute('stroke-dasharray'); });
+    var cur = L[st.i];
+    document.querySelectorAll('.cbar').forEach(function (b) { b.dataset.on = b.dataset.name === cur.name ? 1 : 0; });
+  }
+  function bars() {
+    function row(x) { return '<div class="cbar" data-name="' + esc(x.name) + '" data-tip="' + esc(x.name) + ': ' + x.pct + '%"><span>' + esc(x.name) + '</span><div class="tr"><div class="fi" style="width:' + x.pct + '%;background:' + (x.g === 'ct' ? 'var(--tomato)' : '#B8860B') + '"></div>' + (x.g === 'ct' ? '<span class="ref" style="left:14.3%"></span>' : '') + '</div><span class="v">' + x.pct + '%</span></div>'; }
+    $('exCT').innerHTML = EX.filter(function (x) { return x.g === 'ct'; }).map(row).join('');
+    $('exW').innerHTML = EX.filter(function (x) { return x.g === 'world'; }).map(row).join('');
+  }
+  document.addEventListener('click', function (e) {
+    var f = e.target.closest('[data-exf]');
+    if (f) { st.f = f.dataset.exf; st.i = 0; document.querySelectorAll('[data-exf]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === f)); }); build(); return; }
+    var d = e.target.closest('[data-exi]'); if (d) { go(+d.dataset.exi); return; }
+    var c = e.target.closest('.cbar');
+    if (c) { if (st.f !== 'all') { st.f = 'all'; document.querySelectorAll('[data-exf]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.exf === 'all')); }); build(); } go(list().map(function (x) { return x.name; }).indexOf(c.dataset.name)); }
+  });
+  $('exPrev').addEventListener('click', function () { go(st.i - 1); });
+  $('exNext').addEventListener('click', function () { go(st.i + 1); });
+  $('exRange').addEventListener('input', function () { go(+this.value); });
+  swipe($('exView'), function (dir) { go(st.i + dir); });
+  bars(); build();
+  window.__exReplay = function () { go(st.i); };
+})();
+
+function swipe(el, cb) {
+  var x0 = null;
+  el.addEventListener('pointerdown', function (e) { x0 = e.clientX; });
+  el.addEventListener('pointerup', function (e) { if (x0 == null) return; var dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 40) cb(dx < 0 ? 1 : -1); });
+}
+
+/* ====================================================================
+   HOW · WALKTHROUGH POPUP  →  then reveal "How we're different"
+   ==================================================================== */
+var Walk = (function () {
+  document.body.appendChild($('walk'));
+  var i = 0, n = document.querySelectorAll('#wTrack .wslide').length, done = false, lastFocus = null;
+  $('wTot').textContent = n;
+  $('wDots').innerHTML = Array.apply(null, { length: n }).map(function (_, k) { return '<button type="button" data-wi="' + k + '" aria-label="Step ' + (k + 1) + '"></button>'; }).join('');
+  function go(k) {
+    i = Math.max(0, Math.min(n - 1, k));
+    $('wTrack').style.transform = 'translateX(' + (-100 * i) + '%)';
+    $('wNum').textContent = i + 1; $('wBar').style.width = ((i + 1) / n * 100) + '%';
+    $('wPrev').disabled = i === 0;
+    $('wNext').textContent = i === n - 1 ? 'See how we\'re different →' : 'Next →';
+    document.querySelectorAll('#wDots button').forEach(function (b, k2) { b.setAttribute('aria-current', String(k2 === i)); });
+  }
+  function open() { lastFocus = document.activeElement; $('walk').hidden = false; document.body.style.overflow = 'hidden'; go(0); setTimeout(function () { $('wNext').focus(); }, 30); }
+  function close(finish) {
+    $('walk').hidden = true; document.body.style.overflow = '';
+    if (finish) {
+      done = true; var rest = $('howRest'); rest.hidden = false; rest.classList.remove('reveal'); void rest.offsetWidth; rest.classList.add('reveal');
+      setTimeout(function () { $('different').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }); }, 60);
+    } else if (lastFocus) lastFocus.focus();
+  }
+  $('wPrev').addEventListener('click', function () { go(i - 1); });
+  $('wNext').addEventListener('click', function () { if (i === n - 1) close(true); else go(i + 1); });
+  $('walkSkip').addEventListener('click', function () { close(true); });
+  $('walkOpen').addEventListener('click', open);
+  document.addEventListener('click', function (e) { var d = e.target.closest('[data-wi]'); if (d) go(+d.dataset.wi); });
+  document.addEventListener('keydown', function (e) {
+    if ($('walk').hidden) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); $('wNext').click(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(i - 1); }
+    if (e.key === 'Escape') close(true);
+  });
+  swipe($('wView'), function (dir) { if (dir > 0) $('wNext').click(); else go(i - 1); });
+  return { onShow: function () { if (!done) open(); }, isDone: function () { return done; } };
+})();
+
+/* ====================================================================
+   AGGREGATOR · 260+ foods, 1+ stores, optimizer, savings
+   ==================================================================== */
+(function () {
+  var st = { stores: STORES.map(function (s) { return s.id; }), cart: {}, cat: 'all', q: '', mode: 'any' };
+
+  /* stores */
+  function renderStores() {
+    $('aStores').innerHTML = STORES.map(function (s) {
+      var on = st.stores.indexOf(s.id) >= 0;
+      return '<button type="button" data-ast="' + s.id + '" aria-pressed="' + on + '"><span class="ck" style="background:' + (on ? s.color : 'transparent') + '">' + (on ? '✓' : '') + '</span>' + esc(s.name) + '</button>';
+    }).join('');
+  }
+
+  /* quick add dropdowns */
+  $('qCat').innerHTML = CATS.map(function (c) { return '<option value="' + c.id + '">' + c.e + ' ' + esc(c.label) + '</option>'; }).join('');
+  function fillQItems() {
+    $('qItem').innerHTML = FOODS.filter(function (f) { return f.cat === $('qCat').value; }).map(function (f) { return '<option value="' + f.id + '">' + f.e + ' ' + esc(f.name) + (f.unit === 'ea' ? ' (' + esc(f.size) + ')' : '') + '</option>'; }).join('');
+    fillQStores();
+  }
+  function fillQStores() {
+    var f = FOOD[$('qItem').value], best = cheapest(f, st.stores);
+    $('qStore').innerHTML = '<option value="best">✨ Cheapest of my stores' + (best ? ' (' + storeById[best].name + ' ' + money(f.P[best].p) + ')' : '') + '</option>' +
+      STORES.map(function (s) { return f.P[s.id] ? '<option value="' + s.id + '">' + esc(s.name) + ' · ' + money(f.P[s.id].p) + unitTxt(f) + '</option>' : '<option disabled>' + esc(s.name) + ' · not carried</option>'; }).join('');
+    $('qUnitLbl').textContent = f.unit === 'lb' ? 'Amount (lb)' : 'Quantity';
+    $('qQty').step = f.unit === 'lb' ? 0.5 : 1; $('qQty').min = f.unit === 'lb' ? 0.5 : 1; $('qQty').value = 1;
+  }
+  $('qCat').addEventListener('change', fillQItems);
+  $('qItem').addEventListener('change', fillQStores);
+  $('qAdd').addEventListener('click', function () {
+    var f = FOOD[$('qItem').value], q = Math.max(+$('qQty').min, +$('qQty').value || 1), pin = $('qStore').value;
+    if (pin !== 'best' && st.stores.indexOf(pin) < 0) { st.stores.push(pin); renderStores(); }
+    var c = st.cart[f.id] || { q: 0, pin: 'best' }; c.q += q; c.pin = pin; st.cart[f.id] = c; renderGrid(); calc();
+  });
+
+  /* aisles + catalog */
+  function renderCats() {
+    var cnt = function (id) { return FOODS.filter(function (f) { return id === 'all' || f.cat === id; }).length; };
+    $('aCats').innerHTML = [{ id: 'all', label: 'Everything', e: '🛒' }].concat(CATS).map(function (c) {
+      return '<button type="button" class="pillbtn" data-acat="' + c.id + '" aria-pressed="' + (st.cat === c.id) + '">' + c.e + ' ' + esc(c.label) + ' <small>' + cnt(c.id) + '</small></button>';
+    }).join('');
+  }
+  function renderGrid() {
+    var q = st.q.trim().toLowerCase();
+    var list = FOODS.filter(function (f) { return (st.cat === 'all' || f.cat === st.cat) && (!q || f.name.toLowerCase().indexOf(q) >= 0); });
+    $('aGrid').innerHTML = list.length ? list.map(function (f) {
+      var best = cheapest(f, st.stores), c = st.cart[f.id], sale = best && f.P[best].sale;
+      return '<div class="food' + (c ? ' in' : '') + '">' + (sale ? '<span class="pill sale">SALE</span>' : '') + '<span class="e">' + f.e + '</span><span class="n">' + esc(f.name) + '</span>' +
+        '<span class="from">' + (best ? 'from <b>' + money(f.P[best].p) + unitTxt(f) + '</b> · ' + esc(storeById[best].name) : '<span class="miss">not at your stores</span>') + (f.unit === 'ea' ? '<br>' + esc(f.size) : '') + '</span>' +
+        '<div class="qty">' + (c ? '<button type="button" data-aq="' + f.id + '" data-d="-1" aria-label="Less">−</button><output>' + (f.unit === 'lb' ? c.q.toFixed(1) + ' lb' : c.q) + '</output><button type="button" data-aq="' + f.id + '" data-d="1" aria-label="More">+</button>'
+                                : '<button type="button" class="add" data-aq="' + f.id + '" data-d="1"' + (best ? '' : ' disabled') + '>+ Add</button>') + '</div></div>';
+    }).join('') : '<p class="empty">No foods match “' + esc(st.q) + '”.</p>';
+  }
+
+  /* optimizer */
+  function planFor(sids, items) {
+    var lines = [], total = 0, missing = [];
+    items.forEach(function (it) {
+      var f = FOOD[it.id], sid;
+      if (it.pin !== 'best' && f.P[it.pin]) sid = it.pin;
+      else sid = cheapest(f, sids);
+      if (!sid) { missing.push(f); return; }
+      var c = f.P[sid].p * it.q; lines.push({ f: f, sid: sid, q: it.q, c: c, pinned: it.pin !== 'best' }); total += c;
+    });
+    return { lines: lines, total: total, missing: missing };
+  }
+  function calc() {
+    var items = Object.keys(st.cart).map(function (id) { return { id: id, q: st.cart[id].q, pin: st.cart[id].pin }; });
+    var sids = st.stores, plan;
+    if (st.mode === 'any' || sids.length === 1) plan = planFor(sids, items);
+    else {
+      var groups = [];
+      if (st.mode === 'one') groups = sids.map(function (s) { return [s]; });
+      else for (var a = 0; a < sids.length; a++) for (var b = a + 1; b < sids.length; b++) groups.push([sids[a], sids[b]]);
+      groups.forEach(function (g) { var p = planFor(g, items); if (!plan || p.missing.length < plan.missing.length || (p.missing.length === plan.missing.length && p.total < plan.total)) plan = p; });
+      // anything the limited plan couldn't place falls back to the cheapest selected store
+      if (plan.missing.length) { var extra = planFor(sids, plan.missing.map(function (f) { return { id: f.id, q: st.cart[f.id].q, pin: 'best' }; })); extra.lines.forEach(function (l) { l.fallback = true; }); plan.lines = plan.lines.concat(extra.lines); plan.total += extra.total; plan.missing = extra.missing; }
+    }
+    var avg = 0, mx = 0;
+    plan.lines.forEach(function (l) { avg += avgPrice(l.f) * l.q; mx += maxPrice(l.f) * l.q; });
+    var used = {}; plan.lines.forEach(function (l) { used[l.sid] = 1; });
+    var nItems = plan.lines.length;
+
+    $('kItems').textContent = nItems; $('kStores').textContent = Object.keys(used).length;
+    $('kAvg').textContent = money(avg); $('kMax').textContent = money(mx); $('kTotal').textContent = money(plan.total);
+    var save = avg - plan.total, pct = avg ? save / avg * 100 : 0;
+    $('kSaveLine').innerHTML = nItems ? '💸 You save <b>' + money(Math.max(0, save)) + '</b> (' + pct.toFixed(0) + '%) vs. the average shelf price, and <b>' + money(mx - plan.total) + '</b> vs. the priciest store for each item.' : 'Add foods to see your savings.';
+
+    /* receipt */
+    if (!nItems) $('aTrip').innerHTML = '<p class="empty">Your cart is empty. Tap “+ Add” on any food, or load a sample week.</p>';
+    else {
+      var html = '';
+      STORES.forEach(function (s) {
+        var mine = plan.lines.filter(function (l) { return l.sid === s.id; }); if (!mine.length) return;
+        var sub = mine.reduce(function (a, l) { return a + l.c; }, 0);
+        html += '<div class="trip-store"><h4><span>' + sdot(s) + esc(s.name) + '</span><span>' + money(sub) + '</span></h4>';
+        mine.forEach(function (l) {
+          html += '<div class="trip-line"><span><span class="e2">' + l.f.e + '</span>' + esc(l.f.name) + '</span><span>' + money(l.c) + '</span><span class="d">' + qtyTxt(l.f, l.q) + ' @ ' + money(l.f.P[s.id].p) + unitTxt(l.f) + (l.f.P[s.id].sale ? ' · SALE' : '') + (l.pinned ? ' · your pick' : '') + (l.fallback ? ' · extra stop (not at your main stores)' : '') + '</span></div>';
+        });
+        html += '</div>';
+      });
+      if (plan.missing.length) html += '<div class="trip-store"><h4 class="miss">Not sold at your stores</h4>' + plan.missing.map(function (f) { return '<div class="trip-line"><span>' + f.e + ' ' + esc(f.name) + '</span><span>—</span></div>'; }).join('') + '</div>';
+      html += '<div class="trip-total"><span>Aggregated total</span><span>' + money(plan.total) + '</span></div>';
+      html += '<div class="trip-line" style="color:var(--leaf);font-weight:700"><span>Saved vs. average shelf price</span><span>−' + money(Math.max(0, save)) + '</span></div>';
+      $('aTrip').innerHTML = html;
+    }
+
+    /* one-store bars (all 5, so you can see what you'd pay anywhere) */
+    var singles = STORES.map(function (s) { var p = planFor([s.id], items.map(function (it) { return { id: it.id, q: it.q, pin: 'best' }; })); return { s: s, t: p.total, miss: p.missing.length }; });
+    var top = Math.max.apply(null, singles.map(function (x) { return x.t; })) || 1;
+    var full = singles.filter(function (x) { return !x.miss; }), minFull = full.length ? Math.min.apply(null, full.map(function (x) { return x.t; })) : null;
+    $('aStoreBars').innerHTML = nItems ? singles.map(function (x) {
+      return '<div class="bar-row" data-tip="' + esc(x.s.name) + ': ' + money(x.t) + (x.miss ? ' (missing ' + x.miss + ' item' + (x.miss > 1 ? 's' : '') + ')' : '') + '"><span>' + sdot(x.s) + esc(x.s.name) + '</span><div class="bar-track"><div class="bar-fill' + (x.t === top ? ' hot' : '') + '" style="width:' + (x.t / top * 100).toFixed(1) + '%;' + (x.t === minFull ? '' : 'opacity:.7') + '"></div></div><span class="v">' + money(x.t) + (x.miss ? '<small class="miss" style="display:block;font-size:.68rem">−' + x.miss + ' item' + (x.miss > 1 ? 's' : '') + '</small>' : '') + '</span></div>';
+    }).join('') + '<p class="cap" style="margin-top:4px">Your aggregated cart: <b>' + money(plan.total) + '</b>' + (minFull != null ? ' · best single store: ' + money(minFull) : '') + '</p>' : '<p class="empty">Add foods to compare stores.</p>';
+
+    /* by aisle */
+    var byCat = {}; plan.lines.forEach(function (l) { byCat[l.f.cat] = (byCat[l.f.cat] || 0) + l.c; });
+    var cmax = Math.max.apply(null, Object.keys(byCat).map(function (k) { return byCat[k]; }).concat([0.01]));
+    $('aCatBars').innerHTML = nItems ? CATS.filter(function (c) { return byCat[c.id]; }).sort(function (a, b) { return byCat[b.id] - byCat[a.id]; }).map(function (c) {
+      return '<div class="catbar" data-tip="' + esc(c.label) + ': ' + money(byCat[c.id]) + '"><span>' + c.e + '</span><div class="tr"><div class="fi" style="width:' + (byCat[c.id] / cmax * 100).toFixed(1) + '%"></div></div><span class="v">' + money(byCat[c.id]) + '</span></div>';
+    }).join('') : '<p class="empty">—</p>';
+
+    renderMeals();
+  }
+
+  /* meals */
+  var MEALS = [
+    { name: 'Chicken & rice bowls', e: '🍗', needs: [['chicken-thighs','chicken-breast','chicken-drumsticks'], ['white-rice','jasmine-rice','brown-rice','basmati-rice','yellow-rice'], ['broccoli','frozen-mixed-vegetables','green-beans','carrots']] },
+    { name: 'Garlic butter salmon', e: '🐟', needs: [['atlantic-salmon','sockeye-salmon'], ['garlic','garlic-powder'], ['butter'], ['asparagus','broccoli','spinach','green-beans']] },
+    { name: 'Shrimp tacos', e: '🌮', needs: [['large-shrimp','jumbo-shrimp'], ['corn-tortillas','flour-tortillas'], ['green-cabbage','romaine-lettuce'], ['limes','salsa']] },
+    { name: 'Arroz con pollo', e: '🍚', needs: [['chicken-thighs','chicken-drumsticks','whole-chicken'], ['white-rice','yellow-rice'], ['sazon','adobo-all-purpose','sofrito']] },
+    { name: 'Rice & black beans', e: '🫘', needs: [['white-rice','jasmine-rice','brown-rice'], ['dried-black-beans','canned-black-beans']] },
+    { name: 'Egg fried rice', e: '🍳', needs: [['large-eggs'], ['white-rice','jasmine-rice'], ['frozen-peas','frozen-mixed-vegetables','scallions'], ['soy-sauce']] },
+    { name: 'Spaghetti & meat sauce', e: '🍝', needs: [['spaghetti','penne'], ['ground-beef-80-20','ground-beef-93-7','ground-turkey','italian-sausage'], ['pasta-sauce','tomato-sauce','canned-diced-tomatoes']] },
+    { name: 'Banana oat pancakes', e: '🥞', needs: [['bananas'], ['rolled-oats','pancake-mix'], ['large-eggs']] },
+    { name: 'Fruit smoothies', e: '🥤', needs: [['bananas'], ['strawberries','blueberries','mango','pineapple','raspberries'], ['greek-yogurt','whole-milk','oat-milk','almond-milk']] },
+    { name: 'Old Bay seafood boil', e: '🦀', needs: [['snow-crab-legs','large-shrimp','crawfish','mussels','littleneck-clams'], ['old-bay','cajun-seasoning'], ['red-potatoes','sweet-corn']] },
+    { name: 'Beef & veggie stew', e: '🍲', needs: [['beef-stew-meat','chuck-roast'], ['russet-potatoes','red-potatoes'], ['carrots'], ['yellow-onions','celery']] },
+    { name: 'Breakfast plate', e: '🥓', needs: [['large-eggs'], ['bacon','smoked-ham','chorizo'], ['white-bread','whole-wheat-bread','bagels']] }
+  ];
+  function renderMeals() {
+    var has = function (id) { return !!st.cart[id]; };
+    var rows = MEALS.map(function (m) { var miss = m.needs.filter(function (g) { return !g.some(has); }); return { m: m, miss: miss }; })
+      .sort(function (a, b) { return a.miss.length - b.miss.length; });
+    $('meals').innerHTML = rows.map(function (r) {
+      var ok = !r.miss.length;
+      return '<div class="meal glass' + (ok ? '' : ' off') + '"><h4>' + r.m.e + ' ' + esc(r.m.name) + '</h4><p>' + (ok ? 'Everything is in your cart.' : 'Add: ' + r.miss.map(function (g) { return esc(FOOD[g[0]].name.toLowerCase()); }).join(', ')) + '</p>' +
+        (ok ? '<span class="pill ok">✓ COVERED</span>' : '<span class="pill sale">NEEDS ' + r.miss.length + '</span>') + '</div>';
+    }).join('');
+  }
+
+  /* events */
+  document.addEventListener('click', function (e) {
+    var s = e.target.closest('[data-ast]');
+    if (s) {
+      var id = s.dataset.ast, k = st.stores.indexOf(id);
+      if (k >= 0) { if (st.stores.length === 1) return; st.stores.splice(k, 1); Object.keys(st.cart).forEach(function (c) { if (st.cart[c].pin === id) st.cart[c].pin = 'best'; }); }
+      else st.stores.push(id);
+      st.stores.sort(function (a, b) { return STORES.map(function (x) { return x.id; }).indexOf(a) - STORES.map(function (x) { return x.id; }).indexOf(b); });
+      renderStores(); fillQStores(); renderGrid(); calc(); return;
+    }
+    var c = e.target.closest('[data-acat]');
+    if (c) { st.cat = c.dataset.acat; renderCats(); renderGrid(); return; }
+    var q = e.target.closest('[data-aq]');
+    if (q) {
+      var f = FOOD[q.dataset.aq], step = f.unit === 'lb' ? 0.5 : 1, cur = st.cart[f.id];
+      var nq = (cur ? cur.q : 0) + (+q.dataset.d) * (cur ? step : (f.unit === 'lb' ? 1 : 1));
+      if (nq <= 0) delete st.cart[f.id]; else st.cart[f.id] = { q: nq, pin: cur ? cur.pin : 'best' };
+      renderGrid(); calc(); return;
+    }
+    var m = e.target.closest('[data-amode]');
+    if (m) { st.mode = m.dataset.amode; document.querySelectorAll('[data-amode]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === m)); }); calc(); return; }
+    if (e.target.closest('#aClear')) { st.cart = {}; renderGrid(); calc(); return; }
+    if (e.target.closest('#aSample')) {
+      st.cart = {};
+      [['chicken-thighs',3],['atlantic-salmon',1.5],['large-shrimp',1],['ground-beef-80-20',2],['large-eggs',1],['jasmine-rice',3],['dried-black-beans',1],['spaghetti',1],
+       ['bananas',2.5],['strawberries',1],['broccoli',1.5],['yellow-onions',2],['garlic',0.5],['butter',1],['whole-milk',1],['spring-water-24-pack',1],['pasta-sauce',1],
+       ['soy-sauce',1],['sazon',1],['adobo-all-purpose',1],['old-bay',1],['frozen-peas',1]].forEach(function (p) { st.cart[p[0]] = { q: p[1], pin: 'best' }; });
+      renderGrid(); calc(); return;
+    }
+  });
+  $('aSearch').addEventListener('input', function () { st.q = this.value; if (st.q && st.cat !== 'all') { st.cat = 'all'; renderCats(); } renderGrid(); });
+
+  renderStores(); renderCats(); fillQItems();
+  document.getElementById('aSample').click();
+})();
+
+/* ====================================================================
+   ROUTER
+   ==================================================================== */
+(function () {
+  var pages = ['home', 'problem', 'how', 'demo', 'roadmap', 'team'];
+  function show(id, jump) {
+    if (pages.indexOf(id) < 0) id = 'home';
+    pages.forEach(function (p) { document.getElementById('p-' + p).hidden = (p !== id); });
+    document.querySelectorAll('nav.tabs [data-go]').forEach(function (a) { if (a.dataset.go === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    window.scrollTo(0, 0); if (window.__glassApply) window.__glassApply();
+    if (id === 'how') Walk.onShow();
+    if (id === 'problem' && window.__exReplay) setTimeout(window.__exReplay, 60);
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-go]');
+    if (el) { e.preventDefault(); show(el.dataset.go); return; }
+    var j = e.target.closest('[data-jump]');
+    if (j) { e.preventDefault(); document.getElementById(j.dataset.jump).scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' }); }
+  });
+  window.addEventListener('hashchange', function () { show((location.hash || '').replace('#', '')); });
+  show((location.hash || '').replace('#', ''));
+})();
+
+/* ================= Follow-one-item inspector (illustrative data) ================= */
+(function () {
+  var STORES = [
+    { id: 'ss', name: 'Stop & Shop', color: '#D9432F', checked: 'Today 6:02 AM' },
+    { id: 'sr', name: 'ShopRite',    color: '#3B7EA1', checked: 'Today 6:05 AM' },
+    { id: 'al', name: 'Aldi',        color: '#1E7F47', checked: 'Today 6:09 AM' },
+    { id: 'pr', name: 'Price Rite',  color: '#B8860B', checked: 'Today 6:11 AM' },
+    { id: 'wm', name: 'Walmart',     color: '#7A5CC0', checked: 'Today 6:14 AM' }
+  ];
+  var UNIT = { egg: 'egg', lb: 'lb', oz: 'oz', gal: 'gal' };
+
+  var ITEMS = [
+    { id: 'eggs', label: 'Eggs', canon: 'Large eggs', unit: 'egg', need: 12, needLabel: '1 dozen', keys: ['large', 'eggs?'],
+      L: { ss: { n: 'Stop & Shop Grade A Large White Eggs, 12 ct', b: 'Stop & Shop', size: 12, p: 3.19, sale: true },
+           sr: { n: 'Bowl & Basket Large Eggs 1 dozen', b: 'Bowl & Basket', size: 12, p: 4.29 },
+           al: { n: 'Goldhen Grade A Large Eggs 18ct', b: 'Goldhen', size: 18, p: 5.49 },
+           pr: { n: 'LARGE WHITE EGGS 12CT', b: 'Store brand', size: 12, p: 3.99 },
+           wm: { n: 'Great Value Large White Eggs, 12 Count', b: 'Great Value', size: 12, p: 4.79 } } },
+    { id: 'rice', label: 'Rice', canon: 'Long grain white rice', unit: 'lb', need: 5, needLabel: '5 lb', keys: ['long grain', 'rice'],
+      L: { ss: { n: 'Stop & Shop Long Grain Rice 5 lb', b: 'Stop & Shop', size: 5, p: 7.49 },
+           sr: { n: 'Bowl & Basket Long Grain Enriched Rice 5lb', b: 'Bowl & Basket', size: 5, p: 5.99 },
+           al: { n: 'Earthly Grains Long Grain White Rice 3 lb', b: 'Earthly Grains', size: 3, p: 3.99 },
+           pr: { n: 'Goya Long Grain Rice 5 LB', b: 'Goya', size: 5, p: 6.49 },
+           wm: { n: 'Great Value Long Grain Enriched Rice, 10 lb', b: 'Great Value', size: 10, p: 11.48 } } },
+    { id: 'chicken', label: 'Chicken thighs', canon: 'Bone-in chicken thighs', unit: 'lb', need: 3, needLabel: '3 lb', byWeight: true, keys: ['chicken', 'thighs?'],
+      L: { ss: { n: 'Stop & Shop Bone-In Chicken Thighs (per lb)', b: 'Stop & Shop', p: 2.49 },
+           sr: { n: 'Perdue Fresh Chicken Thighs Family Pack /lb', b: 'Perdue', p: 2.29 },
+           al: { n: 'Kirkwood Chicken Thighs, price per lb', b: 'Kirkwood', p: 1.79 },
+           pr: { n: 'BONE-IN CHICKEN THIGHS VALUE PACK LB', b: 'Store brand', p: 1.69 },
+           wm: { n: 'Freshness Guaranteed Chicken Thighs, per lb', b: 'Freshness Guaranteed', p: 1.97 } } },
+    { id: 'veg', label: 'Frozen vegetables', canon: 'Frozen mixed vegetables', unit: 'oz', need: 16, needLabel: '16 oz', keys: ['mixed', 'vegetables'],
+      L: { ss: { n: 'Stop & Shop Mixed Vegetables 16oz', b: 'Stop & Shop', size: 16, p: 1.99 },
+           sr: { n: 'Bowl & Basket Mixed Vegetables 12 oz', b: 'Bowl & Basket', size: 12, p: 1.29 },
+           al: { n: "Season's Choice Mixed Vegetables 12 oz", b: "Season's Choice", size: 12, p: 1.15 },
+           pr: { n: 'MIXED VEGETABLES FROZEN 16 OZ', b: 'Store brand', size: 16, p: 1.49 },
+           wm: { n: 'Great Value Mixed Vegetables, 12 oz', b: 'Great Value', size: 12, p: 1.12 } } },
+    { id: 'milk', label: 'Milk', canon: 'Whole milk', unit: 'gal', need: 1, needLabel: '1 gallon', keys: ['whole', 'milk'],
+      L: { ss: { n: 'Stop & Shop Whole Milk 1 Gallon', b: 'Stop & Shop', size: 1, p: 3.89 },
+           sr: { n: 'Bowl & Basket Vitamin D Whole Milk, 128 fl oz', b: 'Bowl & Basket', size: 1, p: 3.69 },
+           al: { n: 'Friendly Farms Whole Milk 1 gal', b: 'Friendly Farms', size: 1, p: 3.15 },
+           pr: { n: 'WHOLE MILK GALLON', b: 'Store brand', size: 1, p: 3.29 },
+           wm: { n: 'Great Value Whole Vitamin D Milk, Gallon', b: 'Great Value', size: 1, p: 3.38 } } },
+    { id: 'bread', label: 'Bread', canon: 'White sandwich bread', unit: 'oz', need: 20, needLabel: '1 loaf', keys: ['white', 'bread'],
+      L: { ss: { n: 'Stop & Shop White Bread 20 oz', b: 'Stop & Shop', size: 20, p: 2.49 },
+           sr: { n: 'Bowl & Basket Sandwich White Bread 20oz', b: 'Bowl & Basket', size: 20, p: 1.99 },
+           al: { n: "L'oven Fresh White Bread 20 oz", b: "L'oven Fresh", size: 20, p: 1.39 },
+           pr: { n: 'WHITE SANDWICH BREAD 20OZ', b: 'Store brand', size: 20, p: 1.79 },
+           wm: { n: 'Great Value White Bread, 20 oz', b: 'Great Value', size: 20, p: 1.42 } } },
+    { id: 'beans', label: 'Black beans', canon: 'Canned black beans', unit: 'oz', need: 30, needLabel: '2 cans', keys: ['black', 'beans'],
+      L: { ss: { n: 'Goya Black Beans 15.5 oz', b: 'Goya', size: 15.5, p: 1.49 },
+           sr: { n: 'Bowl & Basket Black Beans 15.5 oz', b: 'Bowl & Basket', size: 15.5, p: 0.99 },
+           al: { n: "Dakota's Pride Black Beans 15.5oz", b: "Dakota's Pride", size: 15.5, p: 0.85 },
+           pr: { n: 'BLACK BEANS 15.5 OZ CAN', b: 'Store brand', size: 15.5, p: 1.19 },
+           wm: { n: 'Great Value Black Beans, 15 oz', b: 'Great Value', size: 15, p: 0.78 } } },
+    { id: 'bananas', label: 'Bananas', canon: 'Bananas', unit: 'lb', need: 2, needLabel: '2 lb', byWeight: true, keys: ['bananas?'],
+      L: { ss: { n: 'Bananas, sold by the lb', b: 'Produce', p: 0.69 },
+           sr: { n: 'Fresh Bananas /lb', b: 'Produce', p: 0.65 },
+           al: { n: 'Bananas per lb', b: 'Produce', p: 0.52 },
+           pr: { n: 'BANANAS LB', b: 'Produce', p: 0.55 },
+           wm: { n: 'Fresh Banana, each (priced per lb)', b: 'Produce', p: 0.50 } } }
+  ];
+
+  var MEALS = [
+    { name: 'Chicken & rice bowl', needs: ['chicken', 'rice', 'veg'], note: 'Roasted thighs over rice with mixed vegetables.' },
+    { name: 'Rice & black beans', needs: ['rice', 'beans'], note: 'A filling, cheap staple for several dinners.' },
+    { name: 'Egg fried rice', needs: ['eggs', 'rice', 'veg'], note: 'Uses leftover rice from earlier in the week.' },
+    { name: 'French toast with bananas', needs: ['bread', 'eggs', 'milk', 'bananas'], note: 'A weekend breakfast from basics.' },
+    { name: 'Bean & egg breakfast plate', needs: ['eggs', 'beans', 'bread'], note: 'Protein-heavy and under $1.50 a serving.' }
+  ];
+
+  var state = { item: 'rice', basket: {}, mode: 'any' };
+  ITEMS.forEach(function (it) { state.basket[it.id] = true; });
+
+  var $ = function (id) { return document.getElementById(id); };
+  var money = function (v) { return '$' + v.toFixed(2); };
+  var store = function (id) { return STORES.filter(function (s) { return s.id === id; })[0]; };
+  var itemById = function (id) { return ITEMS.filter(function (i) { return i.id === id; })[0]; };
+  function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function unitPrice(it, l) { return it.byWeight ? l.p : l.p / l.size; }
+  function packs(it, l) { return it.byWeight ? null : Math.ceil(it.need / l.size - 1e-9); }
+  function cost(it, l) { return it.byWeight ? it.need * l.p : packs(it, l) * l.p; }
+  function fmtUnit(v) { return '$' + (v < 0.1 ? v.toFixed(3) : v.toFixed(2)); }
+  function sizeText(it, l) {
+    if (it.byWeight) return 'by weight';
+    if (it.unit === 'egg') return l.size + ' ct';
+    if (it.unit === 'gal') return '1 gal';
+    return l.size + ' ' + it.unit;
+  }
+  function highlight(it, name) {
+    var out = esc(name);
+    it.keys.forEach(function (k) {
+      out = out.replace(new RegExp('\\b(' + k + ')\\b', 'ig'), '<mark>$1</mark>');
+    });
+    return out;
+  }
+  function dot(s) { return '<span class="sdot" style="background:' + s.color + '"></span>' + esc(s.name); }
+
+  /* ---- Item inspector ---- */
+  function renderChips() {
+    $('itemChips').innerHTML = ITEMS.map(function (it) {
+      return '<button type="button" data-item="' + it.id + '" aria-pressed="' + (it.id === state.item) + '">' + esc(it.label) + '</button>';
+    }).join('');
+  }
+
+  function renderInspector() {
+    var it = itemById(state.item);
+
+    $('tRaw').innerHTML = STORES.map(function (s) {
+      var l = it.L[s.id];
+      return '<tr><td>' + dot(s) + '</td><td>' + esc(l.n) + (l.sale ? ' <span class="pill sale">SALE</span>' : '') +
+        '</td><td class="mono">' + money(l.p) + (it.byWeight ? '/lb' : '') + '</td><td>' + s.checked + '</td></tr>';
+    }).join('');
+
+    $('tMatch').innerHTML = STORES.map(function (s) {
+      var l = it.L[s.id];
+      return '<tr><td>' + dot(s) + '</td><td>' + highlight(it, l.n) + '</td><td>' + esc(l.b) +
+        '</td><td class="mono">' + sizeText(it, l) + '</td><td><span class="pill ok">✓ MATCHED</span></td></tr>';
+    }).join('');
+    $('matchNote').innerHTML = 'All five listings were matched to one product: <strong>' + esc(it.canon) +
+      '</strong>. Brand names are kept, so you can choose store-brand or name-brand later.';
+
+    var rows = STORES.map(function (s) {
+      var l = it.L[s.id];
+      return { s: s, l: l, u: unitPrice(it, l), shelf: l.p };
+    });
+    var maxU = Math.max.apply(null, rows.map(function (r) { return r.u; }));
+    var minU = Math.min.apply(null, rows.map(function (r) { return r.u; }));
+    var minShelf = Math.min.apply(null, rows.map(function (r) { return r.shelf; }));
+    rows.sort(function (a, b) { return a.u - b.u; });
+
+    $('uBars').innerHTML = rows.map(function (r) {
+      var win = r.u === minU;
+      var tag = win ? ' <span class="pill best">BEST VALUE</span>' : '';
+      return '<div class="ubar' + (win ? ' win' : '') + '"><span>' + dot(r.s) + '</span>' +
+        '<div class="track"><div class="fill" style="width:' + (r.u / maxU * 100).toFixed(1) + '%"></div></div>' +
+        '<span class="val">' + fmtUnit(r.u) + ' / ' + UNIT[it.unit] + tag + '<small>shelf ' + money(r.shelf) + '</small></span></div>';
+    }).join('');
+
+    var best = rows[0];
+    var cheapShelf = rows.filter(function (r) { return r.shelf === minShelf; })[0];
+    var note;
+    if (it.byWeight) {
+      note = 'This item is sold by weight, so the shelf price already is the unit price. <strong>' + esc(best.s.name) +
+        '</strong> is cheapest at ' + fmtUnit(best.u) + ' per lb.';
+    } else if (cheapShelf.s.id !== best.s.id) {
+      note = '<strong>Watch out:</strong> ' + esc(cheapShelf.s.name) + ' has the lowest shelf price (' + money(cheapShelf.shelf) +
+        '), but ' + esc(best.s.name) + ' gives more for the money at ' + fmtUnit(best.u) + ' per ' + UNIT[it.unit] +
+        '. The optimizer weighs both, because the bigger package also costs more today.';
+    } else {
+      note = '<strong>' + esc(best.s.name) + '</strong> wins on both shelf price and unit price at ' + fmtUnit(best.u) + ' per ' + UNIT[it.unit] + '.';
+    }
+    $('unitNote').innerHTML = note;
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-item]');
+    if (b) { state.item = b.dataset.item; renderChips(); renderInspector(); }
+  });
+  renderChips(); renderInspector();
+})();
+
+</script>
+</body></html>
